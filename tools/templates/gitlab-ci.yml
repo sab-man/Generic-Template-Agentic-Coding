@@ -1,0 +1,29 @@
+# Agentic checks for GitLab — the equivalent of .github/workflows/agents.yml.
+# Installed as .gitlab-ci.yml by `tools/init.py --forge gitlab`.
+# G7 on GitLab: protect main, "Pipelines must succeed", approval rules, and "Code owner approval"
+# on the protected branch (CODEOWNERS lives in .gitlab/CODEOWNERS). See .ai/workflow/gates.md.
+
+flow-agents:
+  # Use an image that has python3 and your stack's toolchain (node, java, uv…), or extend before_script.
+  image: python:3.12
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - pip install -q pyyaml
+    - git fetch -q origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    # Toolchain of the project (tools/init.py keeps the lines of the chosen stacks).
+    #react-ts - apt-get update -qq && apt-get install -y -qq nodejs npm
+    #springboot - apt-get update -qq && apt-get install -y -qq openjdk-21-jdk-headless
+    #python - pip install -q uv
+  script:
+    - python3 tools/agents_sync.py --check
+    - python3 tools/ci.py plans --base "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    - python3 tools/ci.py rules
+    - |
+      case ",$CI_MERGE_REQUEST_LABELS," in
+        *,agentic:tests-reviewed,*) export AGENTIC_TESTS_REVIEWED=true ;;
+      esac
+      python3 tools/ci.py guard --base "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    - python3 tools/ci.py verify

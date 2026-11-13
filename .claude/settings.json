@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledMcpjsonServers": [
+    "context7",
+    "graphify",
+    "graphify-reference",
+    "playwright"
+  ],
+  "permissions": {
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(python3 tools/gate.py approve:*)"
+    ],
+    "ask": [
+      "Bash(gh api:*)",
+      "Bash(git merge:*)",
+      "Bash(git reset --hard:*)",
+      "Edit(tools/**)",
+      "Edit(.github/**)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/hooks/plan_guard.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

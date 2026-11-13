@@ -1,0 +1,20 @@
+# Measures of one work item — docs/plans/<plan>/metrics.yaml (docs/METRICS.md).
+# Created by /flow-spec. The lead counts events AS THEY HAPPEN; the developer fills `human`, `cost`
+# and `outcome` at /flow-close (G8 needs `outcome`). Everything else (tasks, categories, waves,
+# durations, commits, resumes) is derived from the plan and git by tools/metrics.py — do not copy it here.
+tools: []                  # tools used, e.g. [claude-code, opencode]
+rejects:                   # REJECT verdicts received (each one, even if fixed right after)
+  plan_critic: 0
+  qa: 0
+  review: 0
+retries: 0                 # re-delegations of a task after a failed or unverifiable attempt
+fallbacks: 0               # model or provider fallbacks used
+amendments: 0              # material plan changes after approval (re-approvals)
+human:
+  interventions: 0         # times the developer stepped in outside the planned gates (fix, unblock, redo)
+  minutes: null            # developer time on this item: interview, approvals, review, interventions
+  corrections_after_review: 0   # changes the developer asked for after the final review (PR review included)
+cost:
+  usd: null                # token cost if known (provider console, gateway, usage report)
+  tokens: null
+outcome: null              # accepted | partially-accepted | abandoned — set at close

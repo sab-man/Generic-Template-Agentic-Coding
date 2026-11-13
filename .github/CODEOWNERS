@@ -1,0 +1,9 @@
+# Files that steer or check the agents: a change needs the review of these owners.
+# Filled by tools/init.py (--owners). On GitHub, protect main with "Require review from Code Owners".
+/.ai/            {{CODEOWNERS}}
+/tools/          {{CODEOWNERS}}
+/.github/        {{CODEOWNERS}}
+/AGENTS.md       {{CODEOWNERS}}
+/CLAUDE.md       {{CODEOWNERS}}
+/docs/specs/     {{CODEOWNERS}}
+/docs/adr/       {{CODEOWNERS}}

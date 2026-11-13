@@ -1,0 +1,89 @@
+# LLM configuration — the only place where models are chosen.
+#
+#   providers   where models come from (a gateway/proxy, OpenCode Go, Claude…)
+#   use         which providers each tool may use — THE switch
+#   categories  task tags (complexity / type), each with an ORDERED chain of models:
+#               the first model whose provider is in `use` wins, the next available ones are fallbacks
+#   overrides   optional chain per agent × category, when an agent needs something different
+#   roles       default category of each agent, and the categories it can be called with
+#
+# The planner tags each task of plan.md with a category; flow-lead delegates to the agent variant
+# generated for that category, and to its fallback variant if the model is unavailable.
+#
+# Switch for the whole team: edit `use`, run `python3 tools/agents_sync.py`, commit.
+# Try on your machine only (do not commit — CI will refuse it):
+#   AGENTIC_LLM_OPENCODE=anthropic,opencode-go python3 tools/agents_sync.py
+#
+# To add an OpenAI-compatible gateway (LiteLLM, OpenRouter, a company proxy…): declare it under
+# `providers` (see the commented `gateway` block), export its token, add it to `use`, and put
+# `gateway/<model-id>` in the chains. `python3 tools/doctor.py --models` lists the ids it serves.
+
+use:
+  opencode: [opencode-go]       # e.g. [anthropic, opencode-go] to put Claude first on reasoning tasks
+  claude_code: [anthropic]      # Claude Code accepts Claude models only
+
+max_fallbacks: 1                # fallback variants generated per agent × category
+
+# Claude ↔ OpenCode equivalents (rule of thumb):
+#   Opus / Fable → glm-5.3     Sonnet → kimi-k3     Haiku → glm-5.3-flash
+
+providers:
+  opencode-go:
+    name: OpenCode Go
+    api: builtin              # OpenCode's own provider: /connect → OpenCode Go
+
+  anthropic:
+    name: Claude
+    api: builtin              # Claude Code: log in with your Claude account.
+                              # OpenCode: ANTHROPIC_API_KEY (a Console API key — subscriptions are not accepted there)
+
+  # gateway:
+  #   name: My LLM gateway
+  #   api: openai-compatible                       # OpenCode reaches it through /v1/chat/completions
+  #   base_url: https://llm-gateway.example.com/v1
+  #   anthropic_base_url: https://llm-gateway.example.com   # /v1/messages — lets Claude Code use it too
+  #   token_env: LLM_GATEWAY_TOKEN                 # personal token, read from the environment
+  #   models:
+  #     kimi-k3:         { context: 200000, output: 32000 }
+  #     glm-5.3:         { context: 200000, output: 32000 }
+  #     glm-5.3-flash:   { context: 200000, output: 32000 }
+
+categories:
+  quick:
+    description: Trivial, mechanical change in one or two files — rename, config value, copy a pattern exactly.
+    chain: [opencode-go/glm-5.3-flash, anthropic/claude-haiku-5-5]
+  standard:
+    description: Ordinary feature task following an existing reference — endpoint, hook, mapper, test.
+    chain: [opencode-go/kimi-k3, anthropic/claude-sonnet-5-5]
+  reasoning:
+    description: Hard logic — state machines, concurrency, performance, security, subtle bugs, data migrations.
+    chain: [anthropic/claude-opus-5-5, opencode-go/glm-5.3]
+  visual:
+    description: Screens and components — layout, design system, states, accessibility, responsive.
+    chain: [opencode-go/kimi-k3, anthropic/claude-sonnet-5-5]
+  architecture:
+    description: Design decisions, ADRs, cross-component contracts, dependency direction.
+    chain: [anthropic/claude-fable-5-1, anthropic/claude-opus-5-5, opencode-go/glm-5.3]
+  writing:
+    description: Specs, documentation, retro-specs, PR descriptions.
+    chain: [opencode-go/kimi-k3, anthropic/claude-sonnet-5-5]
+
+overrides: {}
+#  flow-qa:
+#    reasoning: [anthropic/claude-opus-5-5]
+
+roles:
+  flow-lead:         { category: reasoning }
+  flow-planner:      { category: reasoning }
+  flow-plan-critic:  { category: reasoning }
+  flow-architect:    { category: architecture }
+  flow-explorer:     { category: quick }
+  # documentation and dataset tasks are `writing`: flow-implementer takes them (architecture tasks go to flow-architect)
+  flow-implementer:  { category: standard, accepts: [quick, reasoning, writing] }
+  flow-ui:           { category: visual,   accepts: [quick, reasoning] }
+  flow-qa:           { category: standard, accepts: [quick, reasoning] }
+  flow-reviewer:     { category: reasoning }
+
+defaults:
+  model: standard        # OpenCode main model when no agent is selected
+  small_model: quick     # titles, summaries

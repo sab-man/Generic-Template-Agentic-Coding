@@ -1,0 +1,49 @@
+name: flow-agents
+
+# Make the check `flow-agents` (the job name below) a required status check on main, with
+# "Require review from Code Owners" (see .ai/workflow/gates.md, G7). Without branch protection these
+# checks only inform. GitLab: tools/templates/gitlab-ci.yml (init.py --forge gitlab).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+jobs:
+  flow-agents:
+    name: flow-agents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4          # checks out the merge commit: the integrated state
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install pyyaml
+
+      - name: Generated agent files are in sync with .ai/
+        run: python3 tools/agents_sync.py --check
+
+      - name: Gates of every plan touched by this PR
+        run: python3 tools/ci.py plans --base "origin/${{ github.base_ref }}"
+
+      - name: Durable rules are cited by tests
+        run: python3 tools/ci.py rules
+
+      - name: Weakened tests, control files, file size
+        env:
+          AGENTIC_TESTS_REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'agentic:tests-reviewed') }}
+        run: python3 tools/ci.py guard --base "origin/${{ github.base_ref }}"
+
+      # Toolchain of the project (tools/init.py keeps the lines of the chosen stacks;
+      # a `generic` stack adds its own setup here).
+      #react-ts - uses: actions/setup-node@v4
+      #react-ts   with: { node-version: 22, cache: npm }
+      #springboot - uses: actions/setup-java@v4
+      #springboot   with: { distribution: temurin, java-version: 21, cache: maven }
+      #python - uses: astral-sh/setup-uv@v6
+
+      - name: Install, lint, type-check, build and tests (commands of .ai/project.md)
+        run: python3 tools/ci.py verify

@@ -1,0 +1,23 @@
+# Personal tool settings
+.claude/settings.local.json
+.opencode/*.local.*
+# Secrets
+.env
+.env.*
+!.env.example
+# Knowledge graph (rebuilt locally by graphify)
+graphify-out/
+# Python
+__pycache__/
+
+# Build and test outputs
+node_modules/
+dist/
+target/
+test-results/
+playwright-report/
+coverage/
+# Agent worktrees (Claude Code)
+.claude/worktrees/
+# Playwright MCP screenshots
+.playwright-mcp/

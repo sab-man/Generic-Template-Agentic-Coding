@@ -1,0 +1,6 @@
+# Design-system skills used by this project — folder names under .ai/design/ (catalogue).
+# Only the skills listed in `use` are generated (.claude/skills/) and given to the roles below.
+# Change it with `python3 tools/design.py use <name> …` (or edit, then run tools/agents_sync.py).
+# New skill: `python3 tools/design.py new design-<name>` copies design-example; fill it, then `use` it.
+use: []
+roles: [flow-planner, flow-ui, flow-reviewer]

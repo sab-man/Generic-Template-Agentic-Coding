@@ -1,0 +1,130 @@
+# MCP servers available to the agents. Edit here, then: python3 tools/agents_sync.py
+# Generated into: opencode.json (mcp), .mcp.json (Claude Code), .vscode/mcp.json (Copilot in VS Code).
+# Codex: copy the same servers into ~/.codex/config.toml ([mcp_servers.<name>]).
+#
+# roles: which agents get the server's tools in Claude Code (tool allowlists of read-only agents).
+#        OpenCode and Copilot expose enabled servers to every agent; the prompts say who uses what.
+# Data sovereignty: every server below runs locally except context7 (library documentation lookups —
+# send library names and API questions only, never project code or data).
+
+servers:
+  graphify:
+    description: Knowledge graph of THIS repository (code parsed locally by tree-sitter, no LLM).
+    # Build with `graphify update` (code only). Never `graphify extract`: its semantic pass sends docs to an LLM.
+    command: [graphify-mcp, graphify-out/graph.json]
+    enabled: true
+    tools: [query_graph, get_node, get_neighbors, get_community, god_nodes, graph_stats, shortest_path]
+    roles: [flow-explorer, flow-planner, flow-plan-critic, flow-architect, flow-reviewer]
+    setup: uv tool install "graphifyy[mcp]" (or pipx) && graphify update . && graphify hook install
+
+  graphify-reference:
+    description: Knowledge graph of the reference implementation named in .ai/project.md.
+    command: [graphify-mcp, ../reference-repo/graphify-out/graph.json]
+    enabled: true
+    tools: [query_graph, get_node, get_neighbors, get_community, god_nodes, graph_stats, shortest_path]
+    roles: [flow-explorer, flow-planner, flow-plan-critic, flow-architect, flow-reviewer]
+    setup: cd ../reference-repo && echo graphify-out/ >> .git/info/exclude && graphify update .
+
+  playwright:
+    description: Drive a real browser — QA scenarios, screenshots for evidence, accessibility snapshots.
+    command: [npx, -y, "@playwright/mcp@latest"]
+    enabled: true
+    tools: []           # write-capable agents inherit all tools in Claude Code
+    roles: [flow-ui, flow-qa]
+    setup: npx playwright install chromium
+
+  context7:
+    description: Up-to-date documentation of public libraries (React, TanStack Query, Vite, Spring…).
+    command: [npx, -y, "@upstash/context7-mcp"]
+    enabled: true
+    tools: [resolve-library-id, query-docs]
+    roles: [flow-explorer, flow-planner, flow-architect]
+    setup: none
+
+  storybook:
+    description: design-system components and usage docs from Storybook (needs @storybook/addon-mcp in the design-system project).
+    url: http://localhost:6006/mcp
+    enabled: false      # switch on once your Storybook ships the MCP addon
+    tools: []
+    roles: [flow-ui]
+    setup: in the design-system project — npx storybook add @storybook/addon-mcp && npm run dev
+
+  # ---------------------------------------------------------------- design sources (optional)
+  # Off by default. `/flow-start` (or a UI work item) asks which ones to connect; enable, then
+  # `python3 tools/agents_sync.py` and restart the tool (remote servers sign in with OAuth: /mcp).
+  # Order of use for a screen: the project's design system skill and Storybook → the designer's file
+  # (Figma) → the component registry (shadcn) → real-world examples (Mobbin) for inspiration only:
+  # imitate patterns, never copy another product's brand, text or assets. Remote servers bring design
+  # files into the model's context — connect only what the developer agrees to share; send Mobbin
+  # generic UI queries ("invoice list empty state"), never project data.
+  # Also worth a look: the official Penpot server (github.com/penpot/penpot-mcp: local server + plugin)
+  # for teams on Penpot instead of Figma.
+
+  figma:
+    description: The designer's Figma file (official remote server) — frames, layout, variables/tokens, screenshots of a selection or link.
+    url: https://mcp.figma.com/mcp
+    enabled: false
+    tools: []
+    roles: [flow-ui]
+    setup: enable, regenerate, sign in with Figma OAuth (Claude Code /mcp); needs a Full or Dev seat; give the agent a frame link
+
+  shadcn:
+    description: shadcn/ui registries (official server) — browse, search and install components from the registries in components.json, private ones included.
+    command: [npx, -y, "shadcn@latest", mcp]
+    enabled: false      # only for projects built on shadcn/ui (components.json present)
+    tools: []
+    roles: [flow-ui]
+    setup: none (Node); registries are read from components.json
+
+  mobbin:
+    description: Real app screens, flows and website sections (official Mobbin server, paid plan) — examples of a pattern when the project has no reference.
+    url: https://api.mobbin.com/mcp
+    enabled: false
+    tools: [search_screens, search_flows, search_sections]   # search only; never save, collect or comment
+    roles: [flow-ui, flow-planner, flow-explorer]
+    setup: enable, regenerate, sign in with Mobbin OAuth (Pro, Team or Enterprise plan); 60 requests/minute
+
+  # ---------------------------------------------------------------- discovery sources (optional)
+  # Off by default. `/flow-start` asks which sources to connect, switches `enabled: true` with the
+  # developer's ok, then `python3 tools/agents_sync.py` and a restart of the tool. Remote servers sign
+  # in with OAuth from the tool (Claude Code: /mcp). Use them READ-ONLY: never create, change or
+  # comment a ticket, an issue or a page unless the developer asks for it in so many words.
+  # They bring tickets and pages into the model's context: connect only what the developer agrees to
+  # share with the LLM provider. Check the URL in the vendor's documentation before enabling.
+  # In Claude Code the main session (flow-lead) queries them; read-only subagents get repository facts.
+
+  atlassian:
+    description: Jira and Confluence (Atlassian Rovo MCP) — epics, backlog, components, specs and architecture pages.
+    url: https://mcp.atlassian.com/v1/mcp
+    enabled: false
+    tools: []
+    roles: []
+    discovery: true
+    setup: enable, regenerate, then sign in (Claude Code /mcp); Atlassian admin may need to allow the app
+
+  github:
+    description: GitHub — issues, pull requests, other repositories of the organisation, releases.
+    url: https://api.githubcopilot.com/mcp/
+    enabled: false
+    tools: []
+    roles: []
+    discovery: true
+    setup: enable, regenerate, sign in with OAuth (or a fine-grained read-only token in the tool's config)
+
+  gitlab:
+    description: GitLab — issues, merge requests, other projects of the group, pipelines.
+    url: https://gitlab.com/api/v4/mcp     # self-managed: https://<your-gitlab-host>/api/v4/mcp
+    enabled: false
+    tools: []
+    roles: []
+    discovery: true
+    setup: enable, regenerate, sign in with OAuth (scope mcp); may need GitLab Duo / the MCP feature enabled
+
+  filesystem:
+    description: Folders outside this repository — specs, exports, legacy code, design files — read by path.
+    command: [npx, -y, "@modelcontextprotocol/server-filesystem", "../shared-docs"]   # list the folders, nothing wider
+    enabled: false
+    tools: [read_text_file, list_directory, directory_tree, search_files, get_file_info]
+    roles: [flow-explorer, flow-planner]
+    discovery: true
+    setup: enable and replace ../shared-docs by the folders the developer names (read-only use)

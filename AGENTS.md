@@ -75,7 +75,7 @@ task accordingly. **Never pick a model by hand in a tool's config**; change `llm
 - Reuse before you create: existing code, the design system, and the scoped UI references under
   `.ai/references/`.
 - Do not edit generated files (`.opencode/`, `.claude/agents`, `.claude/commands`, `.claude/skills`, `.agents/skills`,
-  `.claude/settings.json`, `.mcp.json`, `.vscode/mcp.json`, `.github/agents`, `opencode.json`): edit `.ai/` and regenerate.
+  `.claude/settings.json`, `.claude/claude-security-guidance.md`, `.mcp.json`, `.vscode/mcp.json`, `.github/agents`, `opencode.json`): edit `.ai/` and regenerate.
 - Never commit with failing build, lint or tests in the changed area.
 - One responsibility per file. size heuristics: file ~300 lines, alert at 500, function ≤ 50
   lines — a signal that asks "should this be split?", not a blocker; generated code, migrations

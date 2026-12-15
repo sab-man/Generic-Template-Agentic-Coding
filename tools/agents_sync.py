@@ -375,13 +375,24 @@ def build(llm, mcp, agents, commands, skills) -> dict[str, str]:
         },
     }
     plugins_file = AI / "plugins.yaml"
-    plugins = (yaml.safe_load(plugins_file.read_text()) or {}).get("claude_code") or [] if plugins_file.is_file() else []
+    plugins_conf = (yaml.safe_load(plugins_file.read_text()) or {}) if plugins_file.is_file() else {}
+    plugins = plugins_conf.get("claude_code") or []
     if plugins:
         settings["enabledPlugins"] = {name: True for name in sorted(plugins)}
+    if plugins_conf.get("env"):  # e.g. review models of security-guidance
+        settings["env"] = {k: str(v) for k, v in plugins_conf["env"].items()}
+    if any(name.startswith("security-guidance@") for name in plugins):
+        # The plugin's diff review reads this file: our security rules (skill flow-security) reach it too.
+        skill = next((k for k in skills if k.name == "flow-security"), None)
+        if skill:
+            _, body = split_front_matter((skill / "SKILL.md").read_text(), skill / "SKILL.md")
+            out[".claude/claude-security-guidance.md"] = (
+                NOTICE.format(src=rel(skill / "SKILL.md")) + "\n\n# Security rules of this project\n\n"
+                + body.split("\n", 1)[1].lstrip("\n").rstrip() + "\n")
     claude_provider = available_providers(llm, "claude")[0]
     if claude_provider != "anthropic":  # Claude Code through a gateway (e.g. an LLM gateway serving Claude)
         gateway = providers[claude_provider]
-        settings["env"] = {"ANTHROPIC_BASE_URL": gateway["anthropic_base_url"]}
+        settings["env"] = {**settings.get("env", {}), "ANTHROPIC_BASE_URL": gateway["anthropic_base_url"]}
         settings["apiKeyHelper"] = f"printenv {gateway['token_env']}"
     out[".claude/settings.json"] = json.dumps(settings, indent=2) + "\n"
 

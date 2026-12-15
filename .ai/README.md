@@ -7,6 +7,7 @@ Edit here, then run `python3 tools/agents_sync.py`. Generated files are listed i
 | `project.md` | project charter (filled at init) |
 | `llm.yaml` | providers, providers allowed per tool, task categories with model chains, per-agent overrides, role defaults |
 | `mcp.yaml` | MCP servers (graphify, playwright, context7, storybook) and the roles that use them |
+| `plugins.yaml` | Claude Code plugins enabled project-wide (security-guidance) |
 | `agents/` | the 9 role prompts (front-matter: name, description, mode, access, skills) |
 | `skills/` | skills (Agent Skills format), all generated |
 | `design/` | catalogue of design-system skills (`design-example` is the model); only those selected in `design.yaml` are generated — `tools/design.py list\|use\|new` |

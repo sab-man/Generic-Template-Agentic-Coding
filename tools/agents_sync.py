@@ -8,7 +8,7 @@ Models: each agent gets one variant per task category it accepts (plus fallback 
 first available model of the category chain in .ai/llm.yaml. AGENTIC_LLM_OPENCODE / AGENTIC_LLM_CLAUDE_CODE
 (comma-separated providers) override `use:` for a local trial — never commit that result.
 
-Sources:  .ai/llm.yaml, .ai/mcp.yaml, .ai/agents/*.md, .ai/skills/*/SKILL.md, .ai/commands/*.md,
+Sources:  .ai/llm.yaml, .ai/mcp.yaml, .ai/plugins.yaml, .ai/agents/*.md, .ai/skills/*/SKILL.md, .ai/commands/*.md,
           .ai/design.yaml + the design skills it selects from .ai/design/<name>/SKILL.md
 Targets:  OpenCode  (opencode.json, .opencode/agents, .opencode/commands)
           Claude Code (.claude/agents, .claude/commands, .claude/skills, .claude/settings.json, .mcp.json)
@@ -374,6 +374,10 @@ def build(llm, mcp, agents, commands, skills) -> dict[str, str]:
             "Stop": [{"hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/hooks/plan_guard.py\""}]}]
         },
     }
+    plugins_file = AI / "plugins.yaml"
+    plugins = (yaml.safe_load(plugins_file.read_text()) or {}).get("claude_code") or [] if plugins_file.is_file() else []
+    if plugins:
+        settings["enabledPlugins"] = {name: True for name in sorted(plugins)}
     claude_provider = available_providers(llm, "claude")[0]
     if claude_provider != "anthropic":  # Claude Code through a gateway (e.g. an LLM gateway serving Claude)
         gateway = providers[claude_provider]

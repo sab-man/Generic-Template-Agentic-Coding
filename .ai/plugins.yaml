@@ -1,0 +1,5 @@
+# Claude Code plugins enabled for every developer of this project, as <plugin>@<marketplace>.
+# Generated into .claude/settings.json (`enabledPlugins`) by `python3 tools/agents_sync.py`.
+# `claude-plugins-official` is Anthropic's marketplace, known to Claude Code by default.
+claude_code:
+  - security-guidance@claude-plugins-official

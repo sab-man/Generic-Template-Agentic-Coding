@@ -23,6 +23,11 @@ description: How to write a spec with the developer — interview technique, tes
 - Cap the interview at 5 rounds. After that, write what you have, list the remaining gaps under
   open questions, and let the developer decide whether to continue.
 
+## Screens (UI/UX)
+
+When the work item adds or reshapes screens, offer mockups before the criteria are final (skill
+`flow-mockup`): the developer accepts or declines, and a validated mockup becomes part of the spec.
+
 ## Ready to write
 
 You can answer, without guessing: the problem and who has it; the users and their goal; what success

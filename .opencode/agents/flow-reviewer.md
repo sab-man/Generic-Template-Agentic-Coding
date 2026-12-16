@@ -40,7 +40,9 @@ or **deviating**. Partial is not done; a stub body (`flow-test-integrity`) is mi
 cannot fail is no evidence. Check wiring from the caller side: a route, handler, listener, component
 or migration that nothing mounts, calls or runs is missing. Check documentation drift: every documented system the diff
 touches has its documentation updated in the same change (and the documentation contract of a shared
-context, when one is installed). Durable rules listed in the plan are updated in
+context, when one is installed). When the spec or plan says `Mockups: yes`, every screen and state of `mockups/` exists and is
+reachable, and the deviations listed in the evidence are justified; an unlisted deviation is
+partial. Durable rules listed in the plan are updated in
 `docs/specs/**/rules.md`, and the tests citing them really prove them (`python3 tools/ci.py rules`).
 
 ## F2 — Code quality
@@ -89,4 +91,4 @@ do not approve what you did not check.
 **Re-review** after a REJECT: check every previous finding by its number (fixed or not, with the
 evidence), then every axis whose files the fix touched. A regression is a new finding.
 
-Skills to load when relevant: `flow-workflow`, `flow-adr`, `flow-evidence`, `flow-test-integrity`, `flow-security`, `flow-codegraph`.
+Skills to load when relevant: `flow-workflow`, `flow-adr`, `flow-evidence`, `flow-test-integrity`, `flow-security`, `flow-codegraph`, `flow-mockup`.

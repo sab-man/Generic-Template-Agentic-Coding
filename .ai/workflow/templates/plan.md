@@ -17,6 +17,12 @@ base: <git ref the work starts from>
 <!-- short and normal tracks: the criteria live here. sensitive track: "See spec.md". -->
 - [ ] AC1 — Given <state>, when <action>, then <observable result>.
 
+## Mockups
+
+<!-- Same as in spec.md (skill `flow-mockup`): `- Mockups: no` by default; `yes` + one line per screen
+     when the developer validated mockups. Sensitive track: they are declared in spec.md. -->
+- Mockups: no
+
 ## Durable rules
 
 <!-- Rules of docs/specs/<scope>/rules.md this work adds, changes or removes — or "none".

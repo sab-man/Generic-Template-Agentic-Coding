@@ -166,6 +166,45 @@ class Gate(Tmp):
         (self.dir / "metrics.yaml").write_text("outcome: accepted\n")
         self.assertTrue(gate.Plan(self.dir).g8()[0])
 
+    def test_mockup_files_are_part_of_the_approval(self):
+        path = approved(self.dir, PLAN)
+        self.assertTrue(gate.Plan(self.dir).g1()[0])
+        mock = self.dir / "mockups"
+        mock.mkdir()
+        (mock / "s1-list.html").write_bytes(b"<h1>List</h1>\n")
+        before = gate.material_hash(path)
+        (mock / "s2.html").write_text("<h1>y</h1>")
+        self.assertNotEqual(gate.material_hash(path), before)
+        (mock / "s2.html").unlink()
+        approved(self.dir, PLAN)
+        self.assertTrue(gate.approval(self.dir / "plan.md")[0])
+        (mock / "s1-list.html").write_text("<h1>List changed</h1>")           # modified after approval
+        ok, message = gate.approval(self.dir / "plan.md")
+        self.assertFalse(ok)
+        self.assertIn("mockups", message)
+        (mock / "s1-list.html").write_bytes(b"<h1>List</h1>\r\n")              # same content, Windows line ending
+        self.assertTrue(gate.approval(self.dir / "plan.md")[0])
+
+    def test_mockups_yes_needs_files_a_screen_id_and_no_open_conflict(self):
+        plan = PLAN.replace("## ADR impact", "## Mockups\n- Mockups: yes\n- S1 list — `mockups/s1.html`\n\n## ADR impact")
+        write(self.dir, plan)
+        self.assertIn("holds no file", gate.mockup_problem(self.dir / "plan.md"))
+        (self.dir / "mockups").mkdir()
+        (self.dir / "mockups/s1.html").write_text("<h1>x</h1>")
+        self.assertIsNone(gate.mockup_problem(self.dir / "plan.md"))
+        write(self.dir, plan.replace("- S1 list", "- list"))
+        self.assertIn("no screen id", gate.mockup_problem(self.dir / "plan.md"))
+        write(self.dir, plan + "\n")
+        write(self.dir, plan.replace("- Mockups: yes", "- Mockups: yes\n- [CONFLICT: S1 shows a delete button, AC3 forbids it]"))
+        self.assertIn("[CONFLICT", gate.mockup_problem(self.dir / "plan.md"))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(gate.approve(self.dir, "plan"), 1)
+        self.assertFalse(gate.Plan(self.dir).g1()[0])
+
+    def test_mockups_no_changes_nothing(self):
+        write(self.dir, PLAN.replace("## ADR impact", "## Mockups\n- Mockups: no\n\n## ADR impact"))
+        self.assertIsNone(gate.mockup_problem(self.dir / "plan.md"))
+
     def test_skeleton_template_is_a_valid_plan(self):
         write(self.dir, (TEMPLATE / ".ai/workflow/templates/plan-skeleton.md").read_text())
         self.assertEqual(gate.placeholders(self.dir / "plan.md"), [])

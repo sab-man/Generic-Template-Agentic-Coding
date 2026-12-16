@@ -38,6 +38,13 @@ elements — the API client, shared hooks, types, routes, i18n namespaces used b
 design tokens — change only when the task lists them under `Shared`; otherwise **stop and tell
 `flow-lead`**. One component per file; a component past 300 lines usually holds two.
 
+## Mockups
+
+When the spec or plan says `Mockups: yes`, the files under `mockups/` are the agreed screens (skill
+`flow-mockup`): build the same screens, states, actions and navigation with design-system components.
+Never edit a mockup. If one cannot be built, or contradicts a criterion, stop and report it to
+`flow-lead` in the evidence; do not improvise. Without mockups, work as usual.
+
 ## Every screen covers
 
 - Loading, empty, error and success states.
@@ -73,4 +80,4 @@ to `flow-lead`; never tick the task yourself.
 
 > You run as the `quick` variant of `flow-ui` (Trivial, mechanical change in one or two files — rename, config value, copy a pattern exactly.).
 
-Skills to load when relevant: `flow-workflow`, `flow-evidence`, `flow-test-integrity`, `flow-frontend`.
+Skills to load when relevant: `flow-workflow`, `flow-evidence`, `flow-test-integrity`, `flow-frontend`, `flow-mockup`.

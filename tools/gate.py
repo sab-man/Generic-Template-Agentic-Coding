@@ -15,11 +15,13 @@ Track (`track:` in plan.md front-matter; `short_path: true` = short; missing = s
   sensitive  approved spec.md, plan review, F1–F4, REX
 
 Approval = `approve` writes the hash of the material sections (rules, criteria, ADR impact,
-Must NOT, tasks, track). G1/G3 recompute it: a material change after approval invalidates it,
+Must NOT, mockups, tasks, track) and of every file under `<plan>/mockups/`. G1/G3 recompute it: a material change after approval invalidates it,
 an edit elsewhere (typo in the intent, task ticks, Done lines) does not. A heading may carry a
 suffix (`## Must NOT (guardrails)` is the `Must NOT` section). A material section that still holds
 a template placeholder (`<state>`, `<path>`, `R-<SCOPE>-<nnn>`…) cannot be approved and fails G1/G3.
-G8 (close) also needs `metrics.yaml` with an `outcome` (see docs/METRICS.md).
+`## Mockups` says `Mockups: yes` when the developer validated screen mockups: they are then part of the
+spec — G1 needs the files, a screen id (S1…) and no unresolved `[CONFLICT: …]` (a mockup that contradicts a
+criterion is reported there and waits for the developer's decision). G8 (close) also needs `metrics.yaml` with an `outcome` (see docs/METRICS.md).
 
     python3 tools/gate.py hash docs/plans/<plan> spec|plan        # print the material hash
 
@@ -48,9 +50,11 @@ WAVE = re.compile(r"^###\s+Wave\s+(\d+)", re.I)
 SHA = re.compile(r"\b[0-9a-f]{7,40}\b")
 RECORD = re.compile(r"^\s*- (Done|Extra files):")       # written during execution, outside the approval
 MATERIAL = {
-    "spec.md": ("Business rules", "Data", "Acceptance criteria", "Durable rules"),
-    "plan.md": ("Acceptance criteria", "ADR impact", "Must NOT", "Durable rules", "Tasks"),
+    "spec.md": ("Business rules", "Data", "Acceptance criteria", "Durable rules", "Mockups"),
+    "plan.md": ("Acceptance criteria", "ADR impact", "Must NOT", "Durable rules", "Mockups", "Tasks"),
 }
+MOCKUPS_YES = re.compile(r"^\s*(?:[-*]\s*)?Mockups?:\s*yes\b", re.I | re.M)
+SCREEN_ID = re.compile(r"\bS\d+\b")
 # A template placeholder: `<word …>` not glued to an identifier (so `List<String>` and `a < b` pass).
 PLACEHOLDER = re.compile(r"(?<![\w<])<(?!/|!|(?:br|hr|b|i|em|strong|sub|sup|kbd|code|pre|details|summary|img|a|p|div|span)\b)[A-Za-z][^<>\n]{0,60}>")
 SERIALISED = re.compile(r"migration|changelog|lock\.json$|\.lock$|lock\.yaml$", re.I)
@@ -109,7 +113,33 @@ def material_hash(path: Path) -> str:
             line = line.strip()
             if line and not RECORD.match(line):
                 parts.append(re.sub(r"^- \[[xX]\]", "- [ ]", line))
+    parts += mockup_parts(path.parent / "mockups")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
+
+
+def mockup_parts(folder: Path) -> list[str]:
+    """One line per mockup file (name + content hash, line endings ignored): a changed mockup changes the hash."""
+    if not folder.is_dir():
+        return []
+    return [f"mockup:{f.relative_to(folder).as_posix()}:"
+            + hashlib.sha256(f.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+            for f in sorted(folder.rglob("*")) if f.is_file()]
+
+
+def mockup_problem(path: Path) -> str | None:
+    """What stops a spec or plan that declares `Mockups: yes` from being approved, or None."""
+    if not path.is_file():
+        return None
+    body = section(sections(re.sub(r"<!--.*?-->", "", path.read_text(), flags=re.S)), "Mockups")
+    if not MOCKUPS_YES.search(body):
+        return None
+    if not mockup_parts(path.parent / "mockups"):
+        return f"{path.name} says 'Mockups: yes' but {path.parent.name}/mockups/ holds no file"
+    if not SCREEN_ID.search(body):
+        return f"{path.name} 'Mockups' lists no screen id (S1…) — one line per screen, with its file"
+    if "[CONFLICT" in body:
+        return f"{path.name} has an unresolved [CONFLICT: …] between a mockup and a criterion — the developer decides"
+    return None
 
 
 def placeholders(path: Path, names: tuple[str, ...] | None = None) -> list[str]:
@@ -131,7 +161,7 @@ def approval(path: Path) -> tuple[bool, str]:
         return False, f"{path.name} says approved but carries no approved_hash — the developer runs `gate.py approve`"
     if meta["approved_hash"] != material_hash(path):
         return False, (f"{path.name} changed after approval ({meta.get('approved_by', '?')}, {meta.get('approved_at', '?')}): "
-                       "rules, criteria, ADR impact, Must NOT, tasks or track — the developer re-approves")
+                       "rules, criteria, ADR impact, Must NOT, mockups, tasks or track — the developer re-approves")
     return True, f"{path.name} approved by {meta.get('approved_by', '?')} on {meta.get('approved_at', '?')}"
 
 
@@ -233,6 +263,9 @@ class Plan:
             left = placeholders(self.plan, ("Acceptance criteria",))
             if left:
                 return False, "acceptance criteria still hold template placeholders: " + ", ".join(left[:5])
+            problem = mockup_problem(self.plan)
+            if problem:
+                return False, problem
             return True, "acceptance criteria in plan.md"
         if not self.spec.is_file():
             return False, "sensitive track needs spec.md"
@@ -242,6 +275,9 @@ class Plan:
         left = placeholders(self.spec)
         if ok and left:
             return False, "spec.md still holds template placeholders: " + ", ".join(left[:5])
+        problem = mockup_problem(self.spec) if ok else None
+        if problem:
+            return False, problem
         return ok, message
 
     def g2(self) -> tuple[bool, str]:
@@ -371,6 +407,10 @@ def approve(folder: Path, which: str) -> int:
     left = placeholders(path)
     if left:
         print(f"{path}: not approved — template placeholders left in the material sections: " + ", ".join(left[:10]))
+        return 1
+    problem = mockup_problem(path)
+    if problem:
+        print(f"{path}: not approved — {problem}")
         return 1
     who = (git("config", "user.name") or "?").strip()
     status = "done" if front_matter(path).get("status") == "done" else "approved"

@@ -59,6 +59,7 @@ task category (a stronger model), not `sensitive`.
 | `docs/discovery/README.md` | once, `/flow-start` | lead + explorer, validated by the developer | what the project is, each finding with its source and status (not a plan folder file) |
 | `metrics.yaml` | all | lead (counters), developer (time, cost, outcome at close) | measures of the work item (`docs/METRICS.md`) |
 | `spec.md` | sensitive | planner + developer | intent, rules, data, acceptance criteria, durable rules, out of scope |
+| `mockups/` | when the developer accepts mockups (UI/UX) | planner + developer | one static HTML file per screen (`s<n>-<slug>.html`), validated with the developer; part of the spec, covered by the approval hash (`flow-mockup`) |
 | `decisions.md` | when a choice is made | lead, architect | small decisions; links to ADRs for the big ones |
 | `learnings.md` | when there is one | lead only (subagents report in their evidence, "Learnings") | durable findings: conventions, gotchas, root causes; `PAUSED:` line |
 | `evidence/` | all | implementer, ui, qa, lead | one file per task (`T<n>-<slug>.md`), one per parallel wave (`W<n>-integration.md`) |

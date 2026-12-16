@@ -26,6 +26,15 @@ date: <YYYY-MM-DD>
 - **Written:** <entities, owning component>
 - **Personal data:** <yes/no — which fields>
 
+## Mockups
+
+<!-- UI/UX work only (skill `flow-mockup`). Default `no`. When the developer wants screen mockups:
+     `- Mockups: yes` and one line per screen, e.g.
+     `- S1 Contract list — nominal, empty, error, forbidden — `mockups/s1-contract-list.html``.
+     Files live in `mockups/` next to this spec and are covered by the approval hash.
+     A mockup that contradicts a criterion is written `[CONFLICT: …]` and waits for the developer. -->
+- Mockups: no
+
 ## Acceptance criteria
 
 - [ ] AC1 — Given <state>, when <action>, then <observable result>.

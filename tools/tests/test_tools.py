@@ -201,6 +201,21 @@ class Gate(Tmp):
             self.assertEqual(gate.approve(self.dir, "plan"), 1)
         self.assertFalse(gate.Plan(self.dir).g1()[0])
 
+    def test_mockup_symlinks_are_refused(self):
+        write(self.dir, PLAN)
+        outside = self.dir / "outside"
+        outside.mkdir()
+        (outside / "s1.html").write_text("<h1>x</h1>")
+        (self.dir / "mockups").mkdir()
+        (self.dir / "mockups/linked").symlink_to(outside, target_is_directory=True)
+        self.assertIn("symlink", gate.mockup_problem(self.dir / "plan.md"))
+        self.assertFalse(gate.Plan(self.dir).g1()[0])
+        (self.dir / "mockups/linked").unlink()
+        (self.dir / "mockups/s1.html").symlink_to(outside / "s1.html")
+        self.assertIn("symlink", gate.mockup_problem(self.dir / "plan.md"))
+        (self.dir / "mockups/s1.html").unlink()
+        self.assertIsNone(gate.mockup_problem(self.dir / "plan.md"))
+
     def test_mockups_no_changes_nothing(self):
         write(self.dir, PLAN.replace("## ADR impact", "## Mockups\n- Mockups: no\n\n## ADR impact"))
         self.assertIsNone(gate.mockup_problem(self.dir / "plan.md"))

@@ -122,14 +122,26 @@ def mockup_parts(folder: Path) -> list[str]:
     if not folder.is_dir():
         return []
     return [f"mockup:{f.relative_to(folder).as_posix()}:"
-            + hashlib.sha256(f.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-            for f in sorted(folder.rglob("*")) if f.is_file()]
+            + ("symlink" if f.is_symlink() else hashlib.sha256(f.read_bytes().replace(b"\r\n", b"\n")).hexdigest())
+            for f in sorted(folder.rglob("*")) if f.is_symlink() or f.is_file()]
+
+
+def mockup_symlinks(folder: Path) -> list[str]:
+    """Symlinks in `mockups/` (or `mockups/` itself): git records the link, not its target, so the hash
+    could not cover the content — refused."""
+    if not folder.is_symlink() and not folder.is_dir():
+        return []
+    found = [folder.name] if folder.is_symlink() else []
+    return found + [f.relative_to(folder).as_posix() for f in sorted(folder.rglob("*")) if f.is_symlink()]
 
 
 def mockup_problem(path: Path) -> str | None:
     """What stops a spec or plan that declares `Mockups: yes` from being approved, or None."""
     if not path.is_file():
         return None
+    links = mockup_symlinks(path.parent / "mockups")
+    if links:
+        return f"mockups/ holds a symlink ({', '.join(links[:3])}) — the approval cannot cover its target; copy the file"
     body = section(sections(re.sub(r"<!--.*?-->", "", path.read_text(), flags=re.S)), "Mockups")
     if not MOCKUPS_YES.search(body):
         return None

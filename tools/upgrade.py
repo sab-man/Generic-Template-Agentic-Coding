@@ -26,6 +26,13 @@ TEMPLATE = Path(__file__).resolve().parent.parent
 STEPS = [
     ("plugins (1.5.0): Claude Code plugins, security-guidance", "6ced4e7", "a84d9bb",
      [".ai/plugins.yaml", ".ai/README.md", "tools/agents_sync.py", "AGENTS.md"]),
+    ("upgrade (1.6.0): /flow-upgrade command", "a84d9bb", "f5d2474",
+     [".ai/commands/flow-upgrade.md", "AGENTS.md"]),
+    ("mockups (1.7.0): screen mockups in the spec, covered by the approval hash", "f5d2474", "311d4f6",
+     ["tools/gate.py", ".ai/skills/flow-mockup/SKILL.md", ".ai/skills/flow-spec/SKILL.md",
+      ".ai/workflow/templates/spec.md", ".ai/workflow/templates/plan.md", ".ai/workflow/lifecycle.md",
+      ".ai/agents/flow-planner.md", ".ai/agents/flow-ui.md", ".ai/agents/flow-qa.md",
+      ".ai/agents/flow-reviewer.md"]),
 ]
 KEEP_IF_EXISTS = {".ai/plugins.yaml"}
 

@@ -88,9 +88,9 @@ task accordingly. **Never pick a model by hand in a tool's config**; change `llm
 
 `/flow-start` once per project (explore, decide the stack with the developer, charter, guardrails,
 first ADRs, walking skeleton — `docs/NEW-PROJECT.md`), then per work item `/flow-spec`, `/flow-plan`,
-`/flow-run`, `/flow-review`, `/flow-close`, and `/flow-retro` to document existing behaviour before
-building on it. In Codex, project-defined slash commands are not supported: use the generated skills
-`$flow-start`, `$flow-spec`, `$flow-plan`, `$flow-run`, `$flow-review`, `$flow-close` and `$flow-retro`.
+`/flow-run`, `/flow-review`, `/flow-close`, `/flow-retro` to document existing behaviour before
+building on it, and `/flow-upgrade <template clone>` to bring template changes into an existing project. In Codex, project-defined slash commands are not supported: use the generated skills
+`$flow-start`, `$flow-spec`, `$flow-plan`, `$flow-run`, `$flow-review`, `$flow-close`, `$flow-retro` and `$flow-upgrade`.
 Measures: `python3 tools/metrics.py` (`docs/METRICS.md`).
 Project commands (build, test, lint, run) are in `.ai/project.md`.
 

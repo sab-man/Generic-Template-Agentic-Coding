@@ -34,6 +34,8 @@ STEPS = [
       ".ai/agents/flow-planner.md", ".ai/agents/flow-ui.md", ".ai/agents/flow-qa.md",
       ".ai/agents/flow-reviewer.md"]),
     ("mockups fix (1.7.1): symlinks under mockups/ are refused", "311d4f6", "ba85282", ["tools/gate.py"]),
+    ("worktree hygiene (1.8.0): finished worktrees removed, doctor checks", "fa126f7", "f7b295d",
+     [".ai/agents/flow-lead.md", ".ai/workflow/lifecycle.md", "tools/doctor.py"]),
 ]
 KEEP_IF_EXISTS = {".ai/plugins.yaml"}
 

@@ -75,6 +75,16 @@ valid reply. It is the clearest way to frame a big work item (REX of the first p
 - Worktrees start from the remote default branch, not from the plan's branch: tell each delegation to
   reset to the plan's base (`git reset --hard <base>`) before working, and to keep its screenshots
   and temporary files inside its own worktree (a stray copy in the main tree blocks the cherry-pick).
+- **Worktrees cost disk** (a full copy of the project each, about 1 GB with `node_modules`). Tell each
+  delegation to link `node_modules` from the main checkout (`ln -s <main>/node_modules node_modules`)
+  instead of `npm ci`, unless its task changes dependencies. Once a delegation is cherry-picked, verified
+  and ticked, remove its worktree and branch: `git cherry <work branch> <worktree branch>` must show no
+  `+` line (a `+` means unintegrated work: keep it and say so), then `git worktree remove --force --force
+  <path>` and `git branch -D <branch>`. A rejected or blocked delegation keeps its worktree until it is
+  re-delegated or abandoned. At the end of `/flow-run`: `git worktree prune`, and report any worktree
+  left in `.claude/worktrees/`. `tools/doctor.py` warns when they pile up.
+- Docker: when the project has a `Dockerfile`, `.dockerignore` must exclude `.claude`, `.git`, `.ai`, `docs`,
+  `tests` and `tools`; otherwise every build sends the worktrees to the daemon (`doctor.py` warns).
 - Tooling maintenance (`tools/`, `.ai/`, CI) does not ride on a feature branch: deliver it in its own
   commit series or declare it as a task, otherwise G5 reports it as out of scope.
 - Re-run each task's verification commands **after** its commit (the commit is what counts), and check

@@ -17,6 +17,7 @@ import ci  # noqa: E402
 import gate  # noqa: E402
 import init  # noqa: E402
 import discover  # noqa: E402
+import doctor  # noqa: E402
 import metrics  # noqa: E402
 import stack  # noqa: E402
 
@@ -445,3 +446,49 @@ class Design(Tmp):
             design.set_use(dest, ["design-missing"])
         (dest / ".ai/design.yaml").write_text("use: [design-missing]\n")
         self.assertNotEqual(self.sync(dest).returncode, 0)
+
+
+class Doctor(Tmp):
+    def test_docker_context_needs_a_dockerignore_that_skips_agent_folders(self):
+        self.assertIsNone(doctor.docker_context(self.dir))  # no Dockerfile: nothing to check
+        (self.dir / "Dockerfile").write_text("FROM node\n")
+        level, text = doctor.docker_context(self.dir)
+        self.assertEqual(level, doctor.WARN)
+        self.assertIn(".claude", text)
+        (self.dir / ".dockerignore").write_text("node_modules\n.next\n")
+        self.assertEqual(doctor.docker_context(self.dir)[0], doctor.WARN)
+        (self.dir / ".dockerignore").write_text("# agents\n.claude\n.git\n")
+        self.assertEqual(doctor.docker_context(self.dir)[0], doctor.OK)
+        (self.dir / ".dockerignore").write_text("/.claude/worktrees/\n**/.git\n")
+        self.assertEqual(doctor.docker_context(self.dir)[0], doctor.OK)
+
+    def test_docker_context_finds_a_dockerfile_one_folder_down(self):
+        (self.dir / "backend").mkdir()
+        (self.dir / "backend/Dockerfile").write_text("FROM python\n")
+        self.assertEqual(doctor.docker_context(self.dir)[0], doctor.WARN)
+
+    def test_agent_worktrees_warn_when_they_pile_up(self):
+        self.assertIsNone(doctor.agent_worktrees(self.dir))
+        base = self.dir / ".claude/worktrees"
+        for index in range(2):
+            (base / f"agent-{index}").mkdir(parents=True)
+            (base / f"agent-{index}/file").write_text("x" * 1000)
+        level, text = doctor.agent_worktrees(self.dir)
+        self.assertEqual(level, doctor.OK)
+        self.assertIn("2 in .claude/worktrees", text)
+        for index in range(2, doctor.WORKTREES_WARN_COUNT + 1):
+            (base / f"agent-{index}").mkdir()
+        self.assertEqual(doctor.agent_worktrees(self.dir)[0], doctor.WARN)
+
+    def test_agent_worktrees_warn_when_heavy_and_ignore_symlinked_folders(self):
+        heavy = self.dir / ".claude/worktrees/agent-a"
+        heavy.mkdir(parents=True)
+        (heavy / "node_modules").symlink_to(self.dir)  # a symlink to a big folder is not counted
+        self.assertEqual(doctor.agent_worktrees(self.dir)[0], doctor.OK)
+        original = doctor.WORKTREES_WARN_BYTES
+        doctor.WORKTREES_WARN_BYTES = 10
+        try:
+            (heavy / "big").write_text("x" * 100)
+            self.assertEqual(doctor.agent_worktrees(self.dir)[0], doctor.WARN)
+        finally:
+            doctor.WORKTREES_WARN_BYTES = original

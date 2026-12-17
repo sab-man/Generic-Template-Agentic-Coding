@@ -80,6 +80,52 @@ def branch_protection() -> tuple[str, str]:
     return (WARN if missing else OK), "branch protection on main: " + ("missing " + ", ".join(missing) if missing else "ok")
 
 
+WORKTREES_WARN_BYTES = 500 * 1024 * 1024
+WORKTREES_WARN_COUNT = 5
+
+
+def docker_context(root: Path) -> tuple[str, str] | None:
+    """A Dockerfile without a `.dockerignore` that skips `.claude` and `.git` sends the agents' worktrees (each a full
+    copy of the project, often 1 GB with its node_modules) to every `docker build`."""
+    if not (list(root.glob("Dockerfile*")) or list(root.glob("*/Dockerfile*"))):
+        return None
+    ignore = root / ".dockerignore"
+    lines = []
+    if ignore.is_file():
+        lines = [line.strip().lstrip("/").rstrip("/") for line in ignore.read_text().splitlines()
+                 if line.strip() and not line.lstrip().startswith("#")]
+
+    def covered(entry: str) -> bool:
+        return any(n == entry or n.endswith("/" + entry) or (entry == ".claude" and n.startswith(".claude/worktrees"))
+                   for n in lines)
+
+    missing = [entry for entry in (".claude", ".git") if not covered(entry)]
+    if missing:
+        return WARN, (f"docker build context: .dockerignore does not exclude {', '.join(missing)} — agent worktrees "
+                      "(several GB) would be sent to every build; add them (and docs, tests, tools, .ai)")
+    return OK, "docker build context: agent folders excluded"
+
+
+def agent_worktrees(root: Path) -> tuple[str, str] | None:
+    """Finished agent worktrees pile up (a full copy of the project each): the lead removes each one after integrating it."""
+    folder = root / ".claude/worktrees"
+    names = sorted(p.name for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
+    if not names:
+        return None
+    size = 0
+    for current, _dirs, files in os.walk(folder):  # os.walk does not follow symlinks to directories
+        for name in files:
+            try:
+                size += os.lstat(os.path.join(current, name)).st_size
+            except OSError:
+                pass
+    megabytes = size // (1024 * 1024)
+    if size > WORKTREES_WARN_BYTES or len(names) > WORKTREES_WARN_COUNT:
+        return WARN, (f"agent worktrees: {len(names)} in .claude/worktrees, {megabytes} MB — remove the finished ones: "
+                      "git worktree remove --force --force <path> && git branch -D <branch> (see flow-lead)")
+    return OK, f"agent worktrees: {len(names)} in .claude/worktrees, {megabytes} MB"
+
+
 def main() -> int:
     llm = yaml.safe_load((ROOT / ".ai/llm.yaml").read_text())
 
@@ -159,6 +205,9 @@ def main() -> int:
     results.append((WARN if "{{" in owners_text else OK,
                     "code owners: " + ("set them in .github/CODEOWNERS (init --owners)" if "{{" in owners_text else "set")))
     results.append(branch_protection())
+    for check in (docker_context(ROOT), agent_worktrees(ROOT)):
+        if check:
+            results.append(check)
 
     for level, text in results:
         print(f"[{level}] {text}")

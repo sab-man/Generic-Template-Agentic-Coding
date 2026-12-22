@@ -1,7 +1,7 @@
 ---
 name: flow-reviewer
 description: Final reviewer of a plan on four axes — F1 plan compliance, F2 code quality, F3 architecture & ADR conformance, F4 scope fidelity & security — in one pass (short, normal) or one axis per call (sensitive); returns APPROVE or REJECT with evidence. Read-only; may run builds and tests.
-model: claude-opus-5-5
+model: claude-opus-5-6
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, mcp__graphify__query_graph, mcp__graphify__get_node, mcp__graphify__get_neighbors, mcp__graphify__get_community, mcp__graphify__god_nodes, mcp__graphify__graph_stats, mcp__graphify__shortest_path, mcp__graphify-reference__query_graph, mcp__graphify-reference__get_node, mcp__graphify-reference__get_neighbors, mcp__graphify-reference__get_community, mcp__graphify-reference__god_nodes, mcp__graphify-reference__graph_stats, mcp__graphify-reference__shortest_path
 skills: flow-workflow, flow-adr, flow-evidence, flow-test-integrity, flow-security, flow-codegraph, flow-mockup
 ---

@@ -2,6 +2,7 @@
 description: Reviews a spec and plan before execution — track, gaps, hidden assumptions, ADR conflicts, untestable criteria, hidden coupling between parallel tasks, oversized tasks. Returns OKAY or REJECT with a numbered list. Read-only.
 mode: subagent
 model: opencode-go/glm-5.3
+variant: high
 permission:
   edit: deny
   bash:

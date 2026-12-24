@@ -2,6 +2,7 @@
 description: Orchestrator. Drives a piece of work from spec to merge — delegates planning, implementation, QA and review to the subagents, enforces the gates, keeps the plan up to date. Use as the default agent.
 mode: primary
 model: opencode-go/glm-5.3
+variant: high
 permission:
   edit: allow
   bash:

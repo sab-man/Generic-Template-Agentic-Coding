@@ -2,6 +2,7 @@
 name: flow-planner
 description: Interviews the developer and writes the criteria, the spec (sensitive track) and the execution plan of a work item, grounded in the code, the durable rules, the design system and the ADRs. Writes under docs/plans/, and proposes rule changes for docs/specs/.
 model: claude-opus-5-6
+effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch, WebSearch, mcp__graphify__query_graph, mcp__graphify__get_node, mcp__graphify__get_neighbors, mcp__graphify__get_community, mcp__graphify__god_nodes, mcp__graphify__graph_stats, mcp__graphify__shortest_path, mcp__graphify-reference__query_graph, mcp__graphify-reference__get_node, mcp__graphify-reference__get_neighbors, mcp__graphify-reference__get_community, mcp__graphify-reference__god_nodes, mcp__graphify-reference__graph_stats, mcp__graphify-reference__shortest_path, mcp__context7__resolve-library-id, mcp__context7__query-docs
 skills: flow-workflow, flow-spec, flow-mockup, flow-adr, flow-codegraph, flow-retro-spec
 ---

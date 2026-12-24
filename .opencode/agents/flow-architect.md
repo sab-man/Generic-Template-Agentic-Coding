@@ -2,6 +2,7 @@
 description: Deep advisor for hard design questions, ADR conflicts, cross-component contracts and stubborn bugs; drafts ADRs (MADR) for decisions that are expensive to reverse. Writes only ADR drafts and decision notes.
 mode: subagent
 model: opencode-go/glm-5.3
+variant: high
 permission:
   edit: allow
   bash:

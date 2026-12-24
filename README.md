@@ -57,8 +57,9 @@ Everything is in `.ai/llm.yaml`. Each plan task carries a **category** (quick, s
 visual, architecture, writing) and each category has an **ordered chain of models**, e.g.
 "reasoning: Opus, else GLM via OpenCode Go". `use` says which providers each tool may use. The
 generator builds one agent variant per category (plus a fallback variant) and the orchestrator routes
-each task by category. To change models: edit `use` or a chain, run `python3 tools/agents_sync.py`,
-commit. To add an OpenAI-compatible gateway, uncomment the `gateway` provider in `llm.yaml`.
+each task by category. Each category also sets the `effort` of its agents in Claude Code, OpenCode and
+Codex, so they neither inherit the effort of your session nor run at the maximum by default. To change
+models or effort: edit `llm.yaml`, run `python3 tools/agents_sync.py`, commit. To add an OpenAI-compatible gateway, uncomment the `gateway` provider in `llm.yaml`.
 
 ## Start a project
 
@@ -90,7 +91,7 @@ method: `docs/HOW-IT-WORKS.md`; measures: `docs/METRICS.md`.
 ## Changing the agents
 
 1. Edit `.ai/` (prompt, skill, command, model).
-2. `python3 tools/agents_sync.py` regenerates `opencode.json`, `.opencode/`, `.claude/`, `.agents/skills/`, `.github/agents/`, `.mcp.json`, `.vscode/mcp.json`.
+2. `python3 tools/agents_sync.py` regenerates `opencode.json`, `.opencode/`, `.claude/`, `.codex/agents/`, `.agents/skills/`, `.github/agents/`, `.mcp.json`, `.vscode/mcp.json`.
 3. CI rejects a PR whose generated files do not match `.ai/`.
 
 ## Keeping the template alive (REX)
@@ -105,6 +106,7 @@ the changes proposed to the template. Apply them here with a line in `TEMPLATE-C
   accepted task. Keep the heavier orchestration where it shows a measured benefit.
 - OpenCode: check that the `deny` permission on `gate.py approve` wins over the `allow` on
   `gate.py*` in your installed version.
-- Codex: the six workflows are generated in `.agents/skills/` and invoked with `$flow-spec`,
-  `$flow-plan`, `$flow-run`, `$flow-review`, `$flow-close` and `$flow-retro`; to use a gateway,
-  configure it in `~/.codex/config.toml`.
+- Codex: the workflows are generated in `.agents/skills/` (`$flow-spec`, `$flow-plan`, `$flow-run`…) and
+  the roles in `.codex/agents/`. Codex reads the roles only in a project you trust (it asks when you open
+  it). They inherit your sandbox: "read-only" roles are told not to edit, nothing enforces it. To use a
+  gateway, configure it in `~/.codex/config.toml`.

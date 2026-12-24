@@ -2,6 +2,7 @@
 description: Fast read-only search across this repository and the reference repositories (reference implementation, design system, shared contexts, architecture, contracts). Returns paths and short excerpts, never edits.
 mode: subagent
 model: opencode-go/glm-5.3-flash
+variant: high
 permission:
   edit: deny
   bash:

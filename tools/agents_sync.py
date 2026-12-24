@@ -5,15 +5,16 @@
     python3 tools/agents_sync.py --check  # exit 1 if generated files are missing or stale (CI)
 
 Models: each agent gets one variant per task category it accepts (plus fallback variants), with the
-first available model of the category chain in .ai/llm.yaml. AGENTIC_LLM_OPENCODE / AGENTIC_LLM_CLAUDE_CODE
-(comma-separated providers) override `use:` for a local trial — never commit that result.
+first available model of the category chain in .ai/llm.yaml, at the effort of the category. AGENTIC_LLM_OPENCODE /
+AGENTIC_LLM_CLAUDE_CODE / AGENTIC_LLM_CODEX (comma-separated providers) override `use:` for a local trial —
+never commit that result.
 
 Sources:  .ai/llm.yaml, .ai/mcp.yaml, .ai/plugins.yaml, .ai/agents/*.md, .ai/skills/*/SKILL.md, .ai/commands/*.md,
           .ai/design.yaml + the design skills it selects from .ai/design/<name>/SKILL.md
 Targets:  OpenCode  (opencode.json, .opencode/agents, .opencode/commands)
           Claude Code (.claude/agents, .claude/commands, .claude/skills, .claude/settings.json, .mcp.json)
           Copilot   (.github/agents, .github/copilot-instructions.md, .vscode/mcp.json)
-          Codex     (.agents/skills/flow-*/SKILL.md)
+          Codex     (.codex/agents/flow-*.toml, .agents/skills/flow-*/SKILL.md) — see codex_files.py
 Skills in .claude/skills are also discovered by OpenCode and Copilot.
 """
 from __future__ import annotations
@@ -29,6 +30,9 @@ try:
     import yaml
 except ImportError:  # pragma: no cover
     sys.exit("PyYAML is required: pip install pyyaml")
+
+import codex_files
+from effort import category_effort, effort_levels, model_effort
 
 ROOT = Path(__file__).resolve().parent.parent
 AI = ROOT / ".ai"
@@ -92,9 +96,9 @@ def rel(path: Path) -> str:
 
 # ---------------------------------------------------------------- LLM routing
 
-TOOL_ENV = {"opencode": "AGENTIC_LLM_OPENCODE", "claude": "AGENTIC_LLM_CLAUDE_CODE"}
-TOOL_KEY = {"opencode": "opencode", "claude": "claude_code"}
-TOOL_NAME = {"opencode": "OpenCode", "claude": "Claude Code"}
+TOOL_ENV = {"opencode": "AGENTIC_LLM_OPENCODE", "claude": "AGENTIC_LLM_CLAUDE_CODE", "codex": "AGENTIC_LLM_CODEX"}
+TOOL_KEY = {"opencode": "opencode", "claude": "claude_code", "codex": "codex"}
+TOOL_NAME = {"opencode": "OpenCode", "claude": "Claude Code", "codex": "Codex"}
 
 
 def available_providers(llm: dict, tool: str) -> list[str]:
@@ -103,8 +107,8 @@ def available_providers(llm: dict, tool: str) -> list[str]:
     for provider in providers:
         if provider not in llm["providers"]:
             sys.exit(f".ai/llm.yaml: use.{TOOL_KEY[tool]}: unknown provider '{provider}'")
-    if tool == "claude" and len(providers) != 1:
-        sys.exit(".ai/llm.yaml: use.claude_code must name exactly one provider (one endpoint per Claude Code session)")
+    if tool in ("claude", "codex") and len(providers) != 1:
+        sys.exit(f".ai/llm.yaml: use.{TOOL_KEY[tool]} must name exactly one provider (one endpoint per {TOOL_NAME[tool]} session)")
     if tool == "claude" and providers[0] != "anthropic" and "anthropic_base_url" not in llm["providers"][providers[0]]:
         sys.exit(f".ai/llm.yaml: provider '{providers[0]}' has no anthropic_base_url — Claude Code cannot use it")
     return providers
@@ -146,11 +150,13 @@ def variants(llm: dict, tool: str, role: str, primary_only: bool = False) -> lis
     out = []
     for category in [spec["category"], *(spec.get("accepts") or [])]:
         refs = resolve_chain(llm, tool, role, category)[: 1 if primary_only else None]
+        effort = category_effort(llm, category)
         for rank, ref in enumerate(refs):
             name = role if category == spec["category"] else f"{role}-{category}"
             if rank:
                 name += "-fallback" + (str(rank) if rank > 1 else "")
             out.append({"name": name, "role": role, "category": category, "rank": rank, "ref": ref,
+                        "effort": model_effort(llm, tool, ref, effort),
                         "model": ref if tool == "opencode" else ref.split("/", 1)[1]})
     return out
 
@@ -231,14 +237,22 @@ def design_skills(agents: list, taken: set[str]) -> list[Path]:
     return found
 
 
-def skills_line(meta: dict) -> str:
-    names = meta.get("skills") or []
-    return ("\n\nSkills to load when relevant: " + ", ".join(f"`{n}`" for n in names) + ".") if names else ""
+def skills_line(meta: dict, paths: bool = False) -> str:
+    """`paths`: name the files, for a tool that does not discover `.claude/skills` (Codex)."""
+    names = [f".claude/skills/{n}/SKILL.md" if paths else n for n in meta.get("skills") or []]
+    verb = "read" if paths else "load"
+    return (f"\n\nSkills to {verb} when relevant: " + ", ".join(f"`{n}`" for n in names) + ".") if names else ""
 
 
 def mcp_claude_tools(mcp: dict, role: str) -> list[str]:
     return [f"mcp__{name}__{tool}" for name, srv in mcp.items()
             if srv.get("enabled") and role in (srv.get("roles") or []) for tool in (srv.get("tools") or [])]
+
+
+def variant_description(v: dict, meta: dict) -> str:
+    if v["name"] == v["role"]:
+        return meta["description"]
+    return f"[{v['category']}{' fallback' if v['rank'] else ''}] " + meta["description"]
 
 
 def variant_note(v: dict, llm: dict) -> str:
@@ -288,6 +302,13 @@ def build(llm, mcp, agents, commands, skills) -> dict[str, str]:
         }
         for pid in used if providers[pid].get("api") == "openai-compatible"
     }
+    for ref in sorted({v["ref"] for vs in oc_variants.values() for v in vs}):
+        pid, _, model = ref.partition("/")
+        # Levels OpenCode does not know: every model of a gateway, and those named in `declare_efforts`.
+        if pid in custom or model in (providers[pid].get("declare_efforts") or []):
+            if levels := effort_levels(llm, ref):
+                entry = custom.setdefault(pid, {"models": {}})["models"].setdefault(model, {})
+                entry["variants"] = {level: {"reasoningEffort": level} for level in levels}
     if custom:
         opencode["provider"] = custom
     if mcp:
@@ -302,10 +323,8 @@ def build(llm, mcp, agents, commands, skills) -> dict[str, str]:
         permission, _ = ACCESS[meta["access"]]
         extra = extra_sections(meta["name"], llm, "opencode", roles)
         for v in oc_variants[meta["name"]]:
-            description = meta["description"] if v["name"] == v["role"] else \
-                f"[{v['category']}{' fallback' if v['rank'] else ''}] " + meta["description"]
-            fm = {"description": description, "mode": meta.get("mode", "subagent"), "model": v["model"],
-                  "permission": permission}
+            fm = {"description": variant_description(v, meta), "mode": meta.get("mode", "subagent"), "model": v["model"],
+                  **({"variant": v["effort"]} if v["effort"] else {}), "permission": permission}
             out[f".opencode/agents/{v['name']}.md"] = (
                 dump_front_matter(fm) + NOTICE.format(src=rel(path)) + "\n\n" + body.rstrip()
                 + variant_note(v, llm) + skills_line(meta) + extra + "\n"
@@ -325,10 +344,9 @@ def build(llm, mcp, agents, commands, skills) -> dict[str, str]:
         _, tools = ACCESS[meta["access"]]
         extra = extra_sections(meta["name"], llm, "claude", roles)
         for v in variants(llm, "claude", meta["name"]):
-            fm = {"name": v["name"],
-                  "description": meta["description"] if v["name"] == v["role"] else
-                  f"[{v['category']}{' fallback' if v['rank'] else ''}] " + meta["description"],
-                  "model": v["model"]}
+            fm = {"name": v["name"], "description": variant_description(v, meta), "model": v["model"]}
+            if v["effort"]:  # without it, a subagent on the session's model inherits the session's effort
+                fm["effort"] = v["effort"]
             if tools:
                 fm["tools"] = ", ".join([tools, *mcp_claude_tools(mcp, meta["name"])])
             if meta.get("skills"):
@@ -338,10 +356,12 @@ def build(llm, mcp, agents, commands, skills) -> dict[str, str]:
                 + variant_note(v, llm) + skills_line(meta) + extra + "\n"
             )
 
-    lead_model = variants(llm, "claude", "flow-lead", primary_only=True)[0]["model"]
+    lead = variants(llm, "claude", "flow-lead", primary_only=True)[0]
     claude_routing = routing_table(llm, "claude", roles)
     for path, meta, body in commands:
-        fm = {"description": meta["description"], "model": lead_model}
+        fm = {"description": meta["description"], "model": lead["model"]}
+        if lead["effort"]:  # for the turn of the command; later turns run at the session's effort
+            fm["effort"] = lead["effort"]
         claude_body = body.rstrip() + (
             "\n\nIn Claude Code you are the main session: act as `flow-lead` (`.ai/agents/flow-lead.md`) "
             "and delegate with the Task tool to the subagents in `.claude/agents/`." + claude_routing
@@ -397,30 +417,21 @@ def build(llm, mcp, agents, commands, skills) -> dict[str, str]:
     out[".claude/settings.json"] = json.dumps(settings, indent=2) + "\n"
 
     # ---------- Codex ----------
-    # Codex slash commands are built into the CLI and cannot be extended by a project. User-invocable
-    # project workflows are skills, selected explicitly with `$skill-name`.
+    in_codex = "codex" in llm["use"]  # without it: the workflows only, as in older llm.yaml files
+    for path, meta, body in agents:
+        if not in_codex or meta.get("mode") == "primary":
+            continue
+        for v in variants(llm, "codex", meta["name"]):
+            out[f".codex/agents/{v['name']}.toml"] = codex_files.agent_file(
+                v, variant_description(v, meta), body.rstrip() + variant_note(v, llm) + skills_line(meta, paths=True)
+                + extra_sections(meta["name"], llm, "codex", roles) + "\n", rel(path))
+    codex_routing = routing_table(llm, "codex", roles) if in_codex else ""
     for path, meta, body in commands:
         name = path.stem
-        fm = {"name": name, "description": meta["description"]}
-        invocation_text = f"${name}"
-        if meta.get("argument-hint"):
-            invocation_text += f" {meta['argument-hint']}"
-        invocation = f"`{invocation_text}`"
-        codex_body = (
-            f"# {name}\n\n"
-            f"Invoke this workflow explicitly as {invocation}. Treat any text after `${name}` as "
-            "`$ARGUMENTS`.\n\n"
-            "Act as `flow-lead`: read `.ai/agents/flow-lead.md`, follow `AGENTS.md`, and delegate to "
-            "the roles named by the workflow when delegation is available.\n\n"
-            + body.rstrip() + "\n"
-        )
         out[f".agents/skills/{name}/SKILL.md"] = (
-            dump_front_matter(fm) + NOTICE.format(src=rel(path)) + "\n\n" + codex_body
-        )
-        out[f".agents/skills/{name}/agents/openai.yaml"] = (
-            f"# GENERATED by tools/agents_sync.py from {rel(path)} — edit the source, not this file\n"
-            "policy:\n  allow_implicit_invocation: false\n"
-        )
+            dump_front_matter({"name": name, "description": meta["description"]}) + NOTICE.format(src=rel(path))
+            + "\n\n" + codex_files.skill_body(name, meta, body, codex_routing))
+        out[f".agents/skills/{name}/agents/openai.yaml"] = codex_files.skill_policy(rel(path))
 
     # ---------- GitHub Copilot ----------
     for path, meta, body in agents:
@@ -446,7 +457,12 @@ def build(llm, mcp, agents, commands, skills) -> dict[str, str]:
 def generated_roots() -> list[Path]:
     return [ROOT / p for p in (".opencode/agents", ".opencode/commands", ".claude/agents",
                                ".claude/commands", ".claude/skills", ".agents/skills",
-                               ".github/agents")]
+                               ".codex/agents", ".github/agents")]
+
+
+def is_ours(path: Path) -> bool:
+    """`.codex/agents` may also hold agents of the developer: only `flow-*` comes from here."""
+    return path.parent != ROOT / ".codex/agents" or path.name.startswith("flow-")
 
 
 def main() -> int:
@@ -455,7 +471,8 @@ def main() -> int:
 
     stale = [p for p, c in files.items() if not (ROOT / p).is_file() or (ROOT / p).read_text() != c]
     expected = {ROOT / p for p in files}
-    orphans = [f for d in generated_roots() if d.exists() for f in d.rglob("*") if f.is_file() and f not in expected]
+    orphans = [f for d in generated_roots() if d.exists() for f in d.rglob("*")
+               if f.is_file() and f not in expected and is_ours(f)]
 
     if check:
         for p in stale:

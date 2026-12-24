@@ -2,6 +2,7 @@
 description: Builds screens and front-end components with the design system and the front-end patterns of the project and its references — layout, forms, states, i18n, permissions, accessibility — then writes the task evidence with screenshots or test output.
 mode: subagent
 model: opencode-go/kimi-k3
+variant: high
 permission:
   edit: allow
   bash:

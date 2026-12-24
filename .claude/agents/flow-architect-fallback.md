@@ -2,6 +2,7 @@
 name: flow-architect-fallback
 description: '[architecture fallback] Deep advisor for hard design questions, ADR conflicts, cross-component contracts and stubborn bugs; drafts ADRs (MADR) for decisions that are expensive to reverse. Writes only ADR drafts and decision notes.'
 model: claude-opus-5-6
+effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch, WebSearch, mcp__graphify__query_graph, mcp__graphify__get_node, mcp__graphify__get_neighbors, mcp__graphify__get_community, mcp__graphify__god_nodes, mcp__graphify__graph_stats, mcp__graphify__shortest_path, mcp__graphify-reference__query_graph, mcp__graphify-reference__get_node, mcp__graphify-reference__get_neighbors, mcp__graphify-reference__get_community, mcp__graphify-reference__god_nodes, mcp__graphify-reference__graph_stats, mcp__graphify-reference__shortest_path, mcp__context7__resolve-library-id, mcp__context7__query-docs
 skills: flow-adr, flow-api-contract, flow-security
 ---

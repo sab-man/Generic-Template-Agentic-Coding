@@ -46,7 +46,7 @@ def needed_models(llm: dict) -> dict[str, dict[str, set[str]]]:
     import agents_sync  # noqa: E402 — reuse the generator's resolution rules
 
     needed: dict[str, dict[str, set[str]]] = {}
-    for tool in ("opencode", "claude"):
+    for tool in ("opencode", "claude", *(["codex"] if "codex" in llm["use"] else [])):
         refs = [v["ref"] for role in llm["roles"] for v in agents_sync.variants(llm, tool, role)]
         refs += [agents_sync.resolve_chain(llm, tool, None, llm["defaults"][k])[0] for k in ("model", "small_model")]
         for ref in refs:
@@ -138,13 +138,16 @@ def main() -> int:
         return 0
 
     results: list[tuple[str, str]] = []
-    for tool, key, env in (("OpenCode", "opencode", "AGENTIC_LLM_OPENCODE"), ("Claude Code", "claude_code", "AGENTIC_LLM_CLAUDE_CODE")):
+    for tool, key, env in (("OpenCode", "opencode", "AGENTIC_LLM_OPENCODE"), ("Claude Code", "claude_code", "AGENTIC_LLM_CLAUDE_CODE"),
+                           ("Codex", "codex", "AGENTIC_LLM_CODEX")):
+        if key not in llm["use"]:  # Codex is optional
+            continue
         providers = os.environ.get(env) or ",".join(llm["use"][key])
         results.append((OK, f"{tool} providers: {providers}" + (" (local override)" if os.environ.get(env) else "")))
     for pid, by_tool in sorted(needed_models(llm).items()):
         provider = llm["providers"][pid]
         wanted = set().union(*by_tool.values())
-        tools = " + ".join("OpenCode" if t == "opencode" else "Claude Code" for t in sorted(by_tool))
+        tools = " + ".join({"opencode": "OpenCode", "claude": "Claude Code", "codex": "Codex"}[t] for t in sorted(by_tool))
         if provider.get("token_env") and provider.get("base_url"):
             served, message = served_models(provider)
             if served is None:
@@ -161,6 +164,9 @@ def main() -> int:
             if "opencode" in by_tool:
                 key = bool(os.environ.get("ANTHROPIC_API_KEY"))
                 results.append((OK if key else FAIL, "provider anthropic (OpenCode): ANTHROPIC_API_KEY " + ("set" if key else "is not set")))
+        elif pid == "openai" and "codex" in by_tool:
+            results.append((OK if shutil.which("codex") else WARN, "provider openai (Codex): `codex login`, and trust the "
+                            "project (Codex asks when it opens it) — otherwise it ignores .codex/agents"))
 
     for tool, why in (("opencode", "default agentic tool"), ("claude", "Claude Code, Opus/Fable tasks"),
                       ("codex", "optional"), ("git", "required")):

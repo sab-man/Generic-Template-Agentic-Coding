@@ -26,7 +26,7 @@ from pathlib import Path
 SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "target", "dist", "build", "out", ".next",
         ".gradle", ".idea", ".vscode", "vendor", "coverage", "graphify-out", ".terraform", ".mypy_cache",
         ".pytest_cache", ".tox", "bin", "obj"}
-TEMPLATE_DIRS = {".ai", ".claude", ".opencode", ".agents", "docs/plans", "docs/discovery"}
+TEMPLATE_DIRS = {".ai", ".claude", ".opencode", ".agents", ".codex/agents", "docs/plans", "docs/discovery"}
 # Files the template itself ships: not facts about the project.
 TEMPLATE_FILES = {"docs/HOW-IT-WORKS.md", "docs/METRICS.md", "docs/NEW-PROJECT.md", "docs/NEW-PROJECT.fr.md",
                   "docs/adr/README.md",

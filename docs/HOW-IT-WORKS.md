@@ -104,7 +104,8 @@ plan with `python3 tools/gate.py docs/plans/<plan> --stage final` (or `spec`, `p
 
 All tools read `AGENTS.md` and get the same roles and workflows generated from `.ai/`. Claude Code
 adds permissions (refusing `git push` and `gate.py approve`) and the `Stop` hook; OpenCode enforces
-the models of `llm.yaml`; Codex gets the workflows as `$flow-*` skills; Copilot gets agents and
+the models of `llm.yaml`; Codex gets the workflows as `$flow-*` skills and the roles as custom
+agents, in a trusted project only and with the sandbox of your session; Copilot gets agents and
 instructions. CI is the common backstop.
 
 ## LLM configuration
@@ -115,14 +116,26 @@ category per agent, categories it accepts). The planner tags each task with a ca
 generator produces one agent variant per role × category plus fallbacks; `flow-lead` routes with the
 generated table. Never pick a model by hand in a tool's config.
 
-| Category | For |
-|---|---|
-| quick | trivial mechanical change |
-| standard | ordinary feature following a reference |
-| reasoning | hard logic, concurrency, security, subtle bugs, migrations |
-| visual | screens and components |
-| architecture | design decisions, ADRs, contracts |
-| writing | specs, docs, PR descriptions |
+| Category | For | Effort |
+|---|---|---|
+| quick | trivial mechanical change | medium |
+| standard | ordinary feature following a reference | medium |
+| reasoning | hard logic, concurrency, security, subtle bugs, migrations | medium |
+| visual | screens and components | medium |
+| architecture | design decisions, ADRs, contracts | high |
+| writing | specs, docs, PR descriptions | medium |
+
+`effort` is written into every generated agent. A model that lacks the level gets the next one up, from the
+`efforts` of its provider in `llm.yaml`; a model whose levels are not declared gets none.
+
+| Tool | Written as | Without it | The lead |
+|---|---|---|---|
+| Claude Code | `effort` in subagents and `/flow-*` commands | the effort of your session | the command's level for its own turn, then your session's (`/effort`) |
+| OpenCode | `variant` in agents | the model's default: `max` for GLM and Kimi | the level of `flow-lead` |
+| Codex | `model_reasoning_effort` in `.codex/agents/` | the effort of your session | your session's model and effort |
+
+GLM and Kimi K3 accept `low`, `high` and `max` only, so `medium` runs as `high` there. In Claude Code,
+`CLAUDE_CODE_EFFORT_LEVEL` overrides everything. Copilot has no such setting: you pick the model by hand.
 
 Try a provider set locally without committing: `AGENTIC_LLM_OPENCODE=anthropic,opencode-go python3 tools/agents_sync.py`
 (CI refuses generated files that differ from the committed `llm.yaml`).

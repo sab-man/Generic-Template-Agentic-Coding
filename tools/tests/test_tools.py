@@ -529,6 +529,13 @@ class Effort(Tmp):
         self.assertEqual({name for name in agents if f"| `{name}` |" in skill}, set(agents))
         self.assertIn('fork_turns: "none"', skill)
 
+    def test_generator_can_be_imported_by_its_path(self):
+        code = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('x', sys.argv[1]); "
+                "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.resolve_chain.__name__)")
+        out = subprocess.run([sys.executable, "-c", code, str(TOOLS / "agents_sync.py")], cwd=self.dir,
+                             capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), "resolve_chain", out.stderr)
+
     def test_codex_instructions_survive_toml_quoting(self):
         text = 'a \\d+ "quoted" """triple""" \\\n end"\n'
         agent = codex_files.agent_file({"name": "flow-x", "model": "m", "effort": None}, 'say "hi" — é', text, "src")

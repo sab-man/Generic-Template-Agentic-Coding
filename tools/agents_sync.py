@@ -31,8 +31,9 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("PyYAML is required: pip install pyyaml")
 
-import codex_files
-from effort import category_effort, effort_levels, model_effort
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when this file is imported by its path
+import codex_files  # noqa: E402
+from effort import category_effort, effort_levels, model_effort  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 AI = ROOT / ".ai"

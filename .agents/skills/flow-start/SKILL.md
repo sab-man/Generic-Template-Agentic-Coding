@@ -60,3 +60,37 @@ propose; I validate and decide. Never decide the stack, the architecture or the 
    `/flow-spec <first item>`. Stop there.
 
 Commit the setup on a branch `chore/flow-start` only when I say so; never push.
+
+## Delegating in Codex
+
+Delegate with `spawn_agent`: pass the agent of the table below as `agent_type`, start it without the
+history of this conversation (`fork_turns: "none"`; the default copies all of it) and put everything it
+needs in the message. `task_name` takes lowercase letters, digits and underscores (`t3_implement`).
+Do not pass a model or a reasoning effort: the agent's file in `.codex/agents/` sets both. Codex reads
+these files only in a trusted project: if `spawn_agent` does not offer the `flow-*` agents, tell the
+developer before you go on without them.
+
+## Model routing — generated from `.ai/llm.yaml` for Codex
+
+Every task in `plan.md` carries `category:`. Delegate it to the agent of its role **and category**
+below. If the call fails because the model or its provider is unavailable (error, quota, timeout),
+retry once with the fallback agent and write one line in `learnings.md` (task, failed model).
+A task without a category uses the role's default (first row of the role).
+
+| Role | Category | Agent | Model | Fallback | Model |
+|---|---|---|---|---|---|
+| `flow-architect` | architecture | `flow-architect` | gpt-6.3-astra | — | — |
+| `flow-explorer` | quick | `flow-explorer` | gpt-6-luna | — | — |
+| `flow-implementer` | standard | `flow-implementer` | gpt-6.2-sol | — | — |
+| `flow-implementer` | quick | `flow-implementer-quick` | gpt-6-luna | — | — |
+| `flow-implementer` | reasoning | `flow-implementer-reasoning` | gpt-6.3-astra | — | — |
+| `flow-implementer` | writing | `flow-implementer-writing` | gpt-6.2-sol | — | — |
+| `flow-plan-critic` | reasoning | `flow-plan-critic` | gpt-6.3-astra | — | — |
+| `flow-planner` | reasoning | `flow-planner` | gpt-6.3-astra | — | — |
+| `flow-qa` | standard | `flow-qa` | gpt-6.2-sol | — | — |
+| `flow-qa` | quick | `flow-qa-quick` | gpt-6-luna | — | — |
+| `flow-qa` | reasoning | `flow-qa-reasoning` | gpt-6.3-astra | — | — |
+| `flow-reviewer` | reasoning | `flow-reviewer` | gpt-6.3-astra | — | — |
+| `flow-ui` | visual | `flow-ui` | gpt-6.2-sol | — | — |
+| `flow-ui` | quick | `flow-ui-quick` | gpt-6-luna | — | — |
+| `flow-ui` | reasoning | `flow-ui-reasoning` | gpt-6.3-astra | — | — |

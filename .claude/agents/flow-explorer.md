@@ -2,6 +2,7 @@
 name: flow-explorer
 description: Fast read-only search across this repository and the reference repositories (reference implementation, design system, shared contexts, architecture, contracts). Returns paths and short excerpts, never edits.
 model: claude-haiku-5-5
+effort: medium
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, mcp__graphify__query_graph, mcp__graphify__get_node, mcp__graphify__get_neighbors, mcp__graphify__get_community, mcp__graphify__god_nodes, mcp__graphify__graph_stats, mcp__graphify__shortest_path, mcp__graphify-reference__query_graph, mcp__graphify-reference__get_node, mcp__graphify-reference__get_neighbors, mcp__graphify-reference__get_community, mcp__graphify-reference__god_nodes, mcp__graphify-reference__graph_stats, mcp__graphify-reference__shortest_path, mcp__context7__resolve-library-id, mcp__context7__query-docs
 skills: flow-codegraph, flow-discovery
 ---

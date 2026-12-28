@@ -4,6 +4,11 @@
 #   use         which providers each tool may use — THE switch
 #   categories  task tags (complexity / type), each with an ORDERED chain of models:
 #               the first model whose provider is in `use` wins, the next available ones are fallbacks
+#               `effort` = how much the model thinks: low | medium | high | xhigh | max.
+#               Keep it explicit: without it, a Claude Code or Codex agent can inherit the effort of the
+#               session (one developer's `/effort xhigh` raises the cost of every Opus agent), and GLM or
+#               Kimi run at their default, max. A model that lacks the level gets the next one up
+#               (`efforts` of its provider). Raise a level only when the measures show rework (docs/METRICS.md)
 #   overrides   optional chain per agent × category, when an agent needs something different
 #   roles       default category of each agent, and the categories it can be called with
 #
@@ -13,6 +18,7 @@
 # Switch for the whole team: edit `use`, run `python3 tools/agents_sync.py`, commit.
 # Try on your machine only (do not commit — CI will refuse it):
 #   AGENTIC_LLM_OPENCODE=anthropic,opencode-go python3 tools/agents_sync.py
+#   (also AGENTIC_LLM_CLAUDE_CODE and AGENTIC_LLM_CODEX, one provider each)
 #
 # To add an OpenAI-compatible gateway (LiteLLM, OpenRouter, a company proxy…): declare it under
 # `providers` (see the commented `gateway` block), export its token, add it to `use`, and put
@@ -21,21 +27,36 @@
 use:
   opencode: [opencode-go]       # e.g. [anthropic, opencode-go] to put Claude first on reasoning tasks
   claude_code: [anthropic]      # Claude Code accepts Claude models only
+  codex: [openai]               # remove this line if nobody uses Codex: only the $flow-* skills remain
 
 max_fallbacks: 1                # fallback variants generated per agent × category
 
 # Claude ↔ OpenCode equivalents (rule of thumb):
 #   Opus / Fable → glm-5.3     Sonnet → kimi-k3     Haiku → glm-5.3-flash
+# Codex: Opus / Fable → gpt-6.3-astra     Sonnet → gpt-6.2-sol     Haiku → gpt-6-luna
 
+# `efforts` = levels the models of a provider accept: one list for all, or a map per model. A model that is
+# not covered gets no level (it runs at its default). OpenCode: `opencode models <provider> --verbose`.
 providers:
   opencode-go:
     name: OpenCode Go
     api: builtin              # OpenCode's own provider: /connect → OpenCode Go
+    efforts:
+      glm-5.3-flash: [low, high, max]
+      glm-5.3: [low, high, max]
+      kimi-k3: [low, high, max]
+    declare_efforts: [kimi-k3]    # OpenCode only lists `max` for it: opencode.json adds the other levels
 
   anthropic:
     name: Claude
     api: builtin              # Claude Code: log in with your Claude account.
                               # OpenCode: ANTHROPIC_API_KEY (a Console API key — subscriptions are not accepted there)
+    efforts: [low, medium, high, xhigh, max]
+
+  openai:
+    name: OpenAI
+    api: builtin              # Codex: `codex login` (ChatGPT account or API key)
+    efforts: [low, medium, high, xhigh, max]
 
   # gateway:
   #   name: My LLM gateway
@@ -43,6 +64,7 @@ providers:
   #   base_url: https://llm-gateway.example.com/v1
   #   anthropic_base_url: https://llm-gateway.example.com   # /v1/messages — lets Claude Code use it too
   #   token_env: LLM_GATEWAY_TOKEN                 # personal token, read from the environment
+  #   efforts: { kimi-k3: [low, high, max] }       # optional: levels passed on as `reasoning_effort`
   #   models:
   #     kimi-k3:         { context: 200000, output: 32000 }
   #     glm-5.3:         { context: 200000, output: 32000 }
@@ -51,26 +73,32 @@ providers:
 categories:
   quick:
     description: Trivial, mechanical change in one or two files — rename, config value, copy a pattern exactly.
-    chain: [opencode-go/glm-5.3-flash, anthropic/claude-haiku-5-5]
+    chain: [opencode-go/glm-5.3-flash, anthropic/claude-haiku-5-5, openai/gpt-6-luna]
+    effort: medium
   standard:
     description: Ordinary feature task following an existing reference — endpoint, hook, mapper, test.
-    chain: [opencode-go/kimi-k3, anthropic/claude-sonnet-5-5]
+    chain: [opencode-go/kimi-k3, anthropic/claude-sonnet-5-6, openai/gpt-6.2-sol]
+    effort: medium
   reasoning:
     description: Hard logic — state machines, concurrency, performance, security, subtle bugs, data migrations.
-    chain: [anthropic/claude-opus-5-5, opencode-go/glm-5.3]
+    chain: [anthropic/claude-opus-5-6, opencode-go/glm-5.3, openai/gpt-6.3-astra]
+    effort: medium
   visual:
     description: Screens and components — layout, design system, states, accessibility, responsive.
-    chain: [opencode-go/kimi-k3, anthropic/claude-sonnet-5-5]
+    chain: [opencode-go/kimi-k3, anthropic/claude-sonnet-5-6, openai/gpt-6.2-sol]
+    effort: medium
   architecture:
     description: Design decisions, ADRs, cross-component contracts, dependency direction.
-    chain: [anthropic/claude-fable-5-1, anthropic/claude-opus-5-5, opencode-go/glm-5.3]
+    chain: [anthropic/claude-fable-5-1, anthropic/claude-opus-5-6, opencode-go/glm-5.3, openai/gpt-6.3-astra]
+    effort: high
   writing:
     description: Specs, documentation, retro-specs, PR descriptions.
-    chain: [opencode-go/kimi-k3, anthropic/claude-sonnet-5-5]
+    chain: [opencode-go/kimi-k3, anthropic/claude-sonnet-5-6, openai/gpt-6.2-sol]
+    effort: medium
 
 overrides: {}
 #  flow-qa:
-#    reasoning: [anthropic/claude-opus-5-5]
+#    reasoning: [anthropic/claude-opus-5-6]
 
 roles:
   flow-lead:         { category: reasoning }

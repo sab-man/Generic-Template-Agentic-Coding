@@ -8,5 +8,5 @@ claude_code:
 # security-guidance reviews run on Sonnet to limit cost; remove these lines for the plugin default (newest Opus).
 # With an LLM gateway (use.claude_code in llm.yaml), use the model ids the gateway serves.
 env:
-  SECURITY_REVIEW_MODEL: claude-sonnet-5-5
-  SG_AGENTIC_MODEL: claude-sonnet-5-5
+  SECURITY_REVIEW_MODEL: claude-sonnet-5-6
+  SG_AGENTIC_MODEL: claude-sonnet-5-6

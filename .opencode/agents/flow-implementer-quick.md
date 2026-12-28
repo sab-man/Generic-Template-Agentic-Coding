@@ -2,6 +2,7 @@
 description: '[quick] Executes exactly one task of an approved plan — code, focused tests, docs — following the references named in the task, then writes the task evidence. Use for back-end, integration and non-UI front-end work.'
 mode: subagent
 model: opencode-go/glm-5.3-flash
+variant: high
 permission:
   edit: allow
   bash:

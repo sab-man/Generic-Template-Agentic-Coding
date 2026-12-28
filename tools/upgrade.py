@@ -36,6 +36,13 @@ STEPS = [
     ("mockups fix (1.7.1): symlinks under mockups/ are refused", "311d4f6", "ba85282", ["tools/gate.py"]),
     ("worktree hygiene (1.8.0): finished worktrees removed, doctor checks", "fa126f7", "f7b295d",
      [".ai/agents/flow-lead.md", ".ai/workflow/lifecycle.md", "tools/doctor.py"]),
+    ("effort (1.9.0): effort per category, Codex agents, Opus and Sonnet 5.6", "369a56b", "c4c7aeb",
+     [".ai/llm.yaml", ".ai/README.md", "AGENTS.md", "tools/effort.py", "tools/codex_files.py",
+      "tools/agents_sync.py", "tools/doctor.py", "tools/discover.py"]),
+    ("tool tests (1.9.0): the tests of all the steps above", "6ced4e7", "c4c7aeb", ["tools/tests/test_tools.py"]),
+    ("disk hygiene (1.10.0): clean.py removes finished worktrees and Docker leftovers, doctor checks", "898ee93", "15261f8",
+     ["tools/clean.py", "tools/doctor.py", "tools/tests/test_clean.py", ".ai/agents/flow-lead.md",
+      ".ai/commands/flow-run.md", ".ai/commands/flow-close.md", ".ai/workflow/lifecycle.md", "AGENTS.md"]),
 ]
 KEEP_IF_EXISTS = {".ai/plugins.yaml"}
 

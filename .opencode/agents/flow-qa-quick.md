@@ -2,6 +2,7 @@
 description: '[quick] Writes and runs tests and QA scenarios for a plan task or a whole wave, records evidence, and can block — REJECT means the task is not done. Writes test code and evidence only.'
 mode: subagent
 model: opencode-go/glm-5.3-flash
+variant: high
 permission:
   edit: allow
   bash:

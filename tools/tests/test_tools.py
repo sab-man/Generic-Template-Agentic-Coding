@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -13,7 +14,11 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 TEMPLATE = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
+import yaml  # noqa: E402
+import agents_sync  # noqa: E402
 import ci  # noqa: E402
+import codex_files  # noqa: E402
+import effort  # noqa: E402
 import gate  # noqa: E402
 import init  # noqa: E402
 import discover  # noqa: E402
@@ -446,6 +451,132 @@ class Design(Tmp):
             design.set_use(dest, ["design-missing"])
         (dest / ".ai/design.yaml").write_text("use: [design-missing]\n")
         self.assertNotEqual(self.sync(dest).returncode, 0)
+
+
+class Effort(Tmp):
+    """Effort per category: written into the agents of each tool, never left to the session or the model."""
+
+    project, sync = Design.project, Design.sync
+
+    def front_matter(self, path: Path) -> dict:
+        return agents_sync.split_front_matter(path.read_text(), path)[0]
+
+    def edit_llm(self, dest: Path, change) -> None:
+        path = dest / ".ai/llm.yaml"
+        llm = yaml.safe_load(path.read_text())
+        change(llm)
+        path.write_text(yaml.safe_dump(llm, sort_keys=False))
+
+    def set_effort(self, dest: Path, category: str, value: str | None) -> None:
+        def change(llm):
+            llm["categories"][category].pop("effort", None)
+            if value:
+                llm["categories"][category]["effort"] = value
+        self.edit_llm(dest, change)
+
+    def test_every_template_agent_and_command_states_its_effort(self):
+        dest = self.project()
+        self.assertEqual(self.sync(dest).returncode, 0)
+        files = [*(dest / ".claude/agents").glob("*.md"), *(dest / ".claude/commands").glob("*.md")]
+        self.assertTrue(files)
+        self.assertEqual([f.name for f in files if self.front_matter(f).get("effort") not in effort.EFFORTS], [])
+
+    def test_effort_follows_the_category_of_the_variant(self):
+        dest = self.project()
+        self.set_effort(dest, "quick", "low")
+        self.set_effort(dest, "reasoning", "high")
+        self.set_effort(dest, "standard", "medium")
+        self.assertEqual(self.sync(dest).returncode, 0)
+        for name, level in (("agents/flow-implementer", "medium"), ("agents/flow-implementer-quick", "low"),
+                            ("agents/flow-implementer-reasoning", "high"), ("agents/flow-reviewer", "high"),
+                            ("commands/flow-run", "high")):
+            self.assertEqual(self.front_matter(dest / f".claude/{name}.md")["effort"], level, name)
+        self.assertNotIn("effort", self.front_matter(dest / ".opencode/agents/flow-reviewer.md"))  # `variant` there
+
+    def test_opencode_gets_a_level_the_model_accepts(self):
+        dest = self.project()
+        self.edit_llm(dest, lambda llm: llm["providers"]["opencode-go"].update(
+            efforts={"glm-5.3": ["low", "high"], "kimi-k3": ["max", "low", "high"]}, declare_efforts=["kimi-k3"]))
+        for category, level in (("reasoning", "medium"), ("architecture", "max"), ("standard", "low")):
+            self.set_effort(dest, category, level)
+        self.assertEqual(self.sync(dest).returncode, 0)
+        for name, variant in (("flow-reviewer", "high"),        # no medium: the next one up
+                              ("flow-architect", "high"),       # nothing above: the highest
+                              ("flow-implementer", "low"),
+                              ("flow-explorer", None)):         # levels of glm-5.3-flash not declared here
+            self.assertEqual(self.front_matter(dest / f".opencode/agents/{name}.md").get("variant"), variant, name)
+        models = json.loads((dest / "opencode.json").read_text())["provider"]["opencode-go"]["models"]
+        self.assertEqual(models, {"kimi-k3": {"variants": {v: {"reasoningEffort": v} for v in ("low", "high", "max")}}})
+        self.edit_llm(dest, lambda llm: llm["providers"]["opencode-go"].update(efforts={"glm-5.3": ["ultra"]}))
+        out = self.sync(dest)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("ultra", out.stderr)
+
+    def test_codex_agents_carry_model_and_effort_and_are_named_by_the_skills(self):
+        dest = self.project()
+        self.set_effort(dest, "quick", "low")
+        self.assertEqual(self.sync(dest).returncode, 0)
+        agents = {f.stem: tomllib.loads(f.read_text()) for f in (dest / ".codex/agents").glob("*.toml")}
+        self.assertNotIn("flow-lead", agents)  # the session plays the lead
+        for name, agent in agents.items():
+            self.assertEqual(agent["name"], name)
+            self.assertLessEqual(set(agent), {"name", "description", "model", "model_reasoning_effort",
+                                              "developer_instructions"})  # Codex refuses unknown fields
+            self.assertIn(agent["model_reasoning_effort"], effort.EFFORTS)
+        self.assertEqual(agents["flow-implementer-quick"]["model_reasoning_effort"], "low")
+        self.assertIn(".claude/skills/flow-evidence/SKILL.md", agents["flow-implementer"]["developer_instructions"])
+        skill = (dest / ".agents/skills/flow-run/SKILL.md").read_text()
+        self.assertEqual({name for name in agents if f"| `{name}` |" in skill}, set(agents))
+        self.assertIn('fork_turns: "none"', skill)
+
+    def test_generator_can_be_imported_by_its_path(self):
+        code = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('x', sys.argv[1]); "
+                "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.resolve_chain.__name__)")
+        out = subprocess.run([sys.executable, "-c", code, str(TOOLS / "agents_sync.py")], cwd=self.dir,
+                             capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), "resolve_chain", out.stderr)
+
+    def test_codex_instructions_survive_toml_quoting(self):
+        text = 'a \\d+ "quoted" """triple""" \\\n end"\n'
+        agent = codex_files.agent_file({"name": "flow-x", "model": "m", "effort": None}, 'say "hi" — é', text, "src")
+        self.assertEqual(tomllib.loads(agent), {"name": "flow-x", "description": 'say "hi" — é', "model": "m",
+                                                "developer_instructions": text})
+
+    def test_codex_folder_keeps_the_agents_of_the_developer(self):
+        dest = self.project()
+        (dest / ".codex/agents").mkdir(parents=True)
+        (dest / ".codex/agents/mine.toml").write_text('name = "mine"\n')
+        (dest / ".codex/agents/flow-old.toml").write_text('name = "flow-old"\n')
+        self.assertEqual(self.sync(dest).returncode, 0)
+        self.assertTrue((dest / ".codex/agents/mine.toml").is_file())
+        self.assertFalse((dest / ".codex/agents/flow-old.toml").exists())
+        self.assertEqual(self.sync(dest, "--check").returncode, 0)
+
+    def test_older_llm_yaml_still_generates(self):
+        dest = self.project()
+
+        def older(llm):
+            llm["use"].pop("codex")
+            for provider in llm["providers"].values():
+                provider.pop("efforts", None)
+                provider.pop("declare_efforts", None)
+        self.edit_llm(dest, older)
+        self.assertEqual(self.sync(dest).returncode, 0)
+        self.assertFalse((dest / ".codex/agents").exists())
+        self.assertNotIn("spawn_agent", (dest / ".agents/skills/flow-run/SKILL.md").read_text())
+        self.assertNotIn("variant", self.front_matter(dest / ".opencode/agents/flow-reviewer.md"))
+        self.assertNotIn("provider", json.loads((dest / "opencode.json").read_text()))
+        self.assertEqual(self.front_matter(dest / ".claude/agents/flow-reviewer.md")["effort"], "medium")
+
+    def test_category_without_effort_writes_none_and_unknown_level_is_refused(self):
+        dest = self.project()
+        self.set_effort(dest, "reasoning", None)
+        self.assertEqual(self.sync(dest).returncode, 0)
+        self.assertNotIn("effort", self.front_matter(dest / ".claude/agents/flow-reviewer.md"))
+        self.set_effort(dest, "reasoning", "extreme")
+        out = self.sync(dest)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("extreme", out.stderr)
 
 
 class Doctor(Tmp):

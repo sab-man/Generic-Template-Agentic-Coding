@@ -10,6 +10,25 @@
     ".ai/project.md",
     ".ai/architecture/guardrails.md"
   ],
+  "provider": {
+    "opencode-go": {
+      "models": {
+        "kimi-k3": {
+          "variants": {
+            "low": {
+              "reasoningEffort": "low"
+            },
+            "high": {
+              "reasoningEffort": "high"
+            },
+            "max": {
+              "reasoningEffort": "max"
+            }
+          }
+        }
+      }
+    }
+  },
   "mcp": {
     "graphify": {
       "type": "local",

@@ -2,6 +2,7 @@
 description: Interviews the developer and writes the criteria, the spec (sensitive track) and the execution plan of a work item, grounded in the code, the durable rules, the design system and the ADRs. Writes under docs/plans/, and proposes rule changes for docs/specs/.
 mode: subagent
 model: opencode-go/glm-5.3
+variant: high
 permission:
   edit: allow
   bash:

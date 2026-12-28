@@ -2,6 +2,7 @@
 description: Final reviewer of a plan on four axes — F1 plan compliance, F2 code quality, F3 architecture & ADR conformance, F4 scope fidelity & security — in one pass (short, normal) or one axis per call (sensitive); returns APPROVE or REJECT with evidence. Read-only; may run builds and tests.
 mode: subagent
 model: opencode-go/glm-5.3
+variant: high
 permission:
   edit: deny
   bash:

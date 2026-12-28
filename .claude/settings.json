@@ -36,7 +36,7 @@
     "security-guidance@claude-plugins-official": true
   },
   "env": {
-    "SECURITY_REVIEW_MODEL": "claude-sonnet-5-5",
-    "SG_AGENTIC_MODEL": "claude-sonnet-5-5"
+    "SECURITY_REVIEW_MODEL": "claude-sonnet-5-6",
+    "SG_AGENTIC_MODEL": "claude-sonnet-5-6"
   }
 }

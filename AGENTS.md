@@ -75,7 +75,7 @@ task accordingly. **Never pick a model by hand in a tool's config**; change `llm
 - Reuse before you create: existing code, the design system, and the scoped UI references under
   `.ai/references/`.
 - Do not edit generated files (`.opencode/`, `.claude/agents`, `.claude/commands`, `.claude/skills`, `.agents/skills`,
-  `.claude/settings.json`, `.claude/claude-security-guidance.md`, `.mcp.json`, `.vscode/mcp.json`, `.github/agents`, `opencode.json`): edit `.ai/` and regenerate.
+  `.codex/agents/flow-*`, `.claude/settings.json`, `.claude/claude-security-guidance.md`, `.mcp.json`, `.vscode/mcp.json`, `.github/agents`, `opencode.json`): edit `.ai/` and regenerate.
 - Never commit with failing build, lint or tests in the changed area.
 - One responsibility per file. size heuristics: file ~300 lines, alert at 500, function ≤ 50
   lines — a signal that asks "should this be split?", not a blocker; generated code, migrations
@@ -92,6 +92,7 @@ first ADRs, walking skeleton — `docs/NEW-PROJECT.md`), then per work item `/fl
 building on it, and `/flow-upgrade <template clone>` to bring template changes into an existing project. In Codex, project-defined slash commands are not supported: use the generated skills
 `$flow-start`, `$flow-spec`, `$flow-plan`, `$flow-run`, `$flow-review`, `$flow-close`, `$flow-retro` and `$flow-upgrade`.
 Measures: `python3 tools/metrics.py` (`docs/METRICS.md`).
+Disk: `python3 tools/clean.py [--docker]` shows the finished worktrees and Docker leftovers; `--apply` removes them.
 Project commands (build, test, lint, run) are in `.ai/project.md`.
 
 ## Tools (MCP, declared in `.ai/mcp.yaml`)

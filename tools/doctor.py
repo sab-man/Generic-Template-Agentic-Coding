@@ -82,6 +82,9 @@ def branch_protection() -> tuple[str, str]:
 
 WORKTREES_WARN_BYTES = 500 * 1024 * 1024
 WORKTREES_WARN_COUNT = 5
+DISK_WARN_BYTES = 15 * 1024 ** 3
+DISK_FAIL_BYTES = 3 * 1024 ** 3
+UNTAGGED_IMAGES_WARN = 10
 
 
 def docker_context(root: Path) -> tuple[str, str] | None:
@@ -122,8 +125,30 @@ def agent_worktrees(root: Path) -> tuple[str, str] | None:
     megabytes = size // (1024 * 1024)
     if size > WORKTREES_WARN_BYTES or len(names) > WORKTREES_WARN_COUNT:
         return WARN, (f"agent worktrees: {len(names)} in .claude/worktrees, {megabytes} MB — remove the finished ones: "
-                      "git worktree remove --force --force <path> && git branch -D <branch> (see flow-lead)")
+                      "python3 tools/clean.py, then --apply")
     return OK, f"agent worktrees: {len(names)} in .claude/worktrees, {megabytes} MB"
+
+
+def disk_space(root: Path) -> tuple[str, str]:
+    """A full disk stops everything: the agents cannot even run a command to make room."""
+    free = shutil.disk_usage(root).free
+    level = FAIL if free < DISK_FAIL_BYTES else WARN if free < DISK_WARN_BYTES else OK
+    return level, f"disk: {free / 1024 ** 3:.0f} GB free" + (
+        "" if level == OK else " — python3 tools/clean.py --docker shows what can go")
+
+
+def untagged_images() -> tuple[str, str] | None:
+    """Every rebuild of a tag leaves the previous image behind, untagged and invisible."""
+    try:
+        listed = subprocess.run(["docker", "images", "--quiet", "--filter", "dangling=true"],
+                                capture_output=True, text=True, timeout=10)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+    count = len(set(listed.stdout.split()))
+    if listed.returncode != 0 or not count:
+        return None
+    return (WARN if count > UNTAGGED_IMAGES_WARN else OK), (
+        f"docker: {count} untagged image(s) on this machine" + (" — python3 tools/clean.py --docker" if count > UNTAGGED_IMAGES_WARN else ""))
 
 
 def main() -> int:
@@ -211,7 +236,7 @@ def main() -> int:
     results.append((WARN if "{{" in owners_text else OK,
                     "code owners: " + ("set them in .github/CODEOWNERS (init --owners)" if "{{" in owners_text else "set")))
     results.append(branch_protection())
-    for check in (docker_context(ROOT), agent_worktrees(ROOT)):
+    for check in (docker_context(ROOT), agent_worktrees(ROOT), disk_space(ROOT), untagged_images()):
         if check:
             results.append(check)
 

@@ -96,6 +96,7 @@ different files can still collide on an API, a DTO, a utility, an event, a migra
    (OpenCode, Copilot), tasks of a wave run one after the other.
    Each worktree is removed (with its branch) once the lead has integrated and verified its task: finished
    worktrees are dead weight (about 1 GB each) and, without a `.dockerignore`, end up in the image build context.
+   `python3 tools/clean.py` does it and keeps any worktree that still holds work.
 5. After each wave with two tasks or more: build and tests on the recomposed state, recorded in
    `evidence/W<n>-integration.md`, before the next wave.
 6. A task that discovers it must change an undeclared shared element stops and tells the lead, who

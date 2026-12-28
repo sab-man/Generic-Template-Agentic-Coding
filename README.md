@@ -47,7 +47,7 @@ Codex and Copilot from a single source: `.ai/`.
 | Architecture guardrails | `.ai/architecture/guardrails.md` | your layers and ADRs as checkable rules (fill at project start) |
 | Project ADRs | `docs/adr/` | MADR; 0001 records the adoption of agent-first development |
 | Stack packs | `.ai/stacks/` | `react-ts`, `springboot`, `python`, `generic.md` (model for any other stack) — baselines and gotchas |
-| Tools | `tools/` | generator (`agents_sync.py`), gates and approval (`gate.py`), CI checks (`ci.py`), discovery (`discover.py`), stack commands (`stack.py`), measures (`metrics.py`), continuation hook, diagnostics (`doctor.py`), project bootstrap (`init.py`) |
+| Tools | `tools/` | generator (`agents_sync.py`), gates and approval (`gate.py`), CI checks (`ci.py`), discovery (`discover.py`), stack commands (`stack.py`), measures (`metrics.py`), continuation hook, diagnostics (`doctor.py`), disk cleanup (`clean.py`), project bootstrap (`init.py`) |
 | CI | `.github/workflows/agents.yml` (GitLab: `tools/templates/gitlab-ci.yml`) | check `flow-agents`: generated files in sync, plan gates, rules ↔ tests, weakened tests, install + lint + type-check + build + tests on the merge commit |
 | Code owners | `.github/CODEOWNERS` | mandatory human review of whatever steers or checks the agents |
 

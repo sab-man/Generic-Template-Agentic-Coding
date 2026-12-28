@@ -27,6 +27,8 @@ Close the work item `$ARGUMENTS` (default: `docs/plans/.active`).
    this work fixes a defect of an earlier plan, make sure `plan.md` says `fixes: <that plan>`.
 5. Set `status: done` in `plan.md`, empty `docs/plans/.active`, and run
    `python3 tools/gate.py <plan> --stage close`.
+6. Disk: `python3 tools/clean.py --apply` (finished worktrees). If this project builds Docker images, show me
+   `python3 tools/clean.py --docker --images <repository>` and add `--apply` only when I agree.
 
 ## Delegating in Codex
 

@@ -92,6 +92,7 @@ first ADRs, walking skeleton — `docs/NEW-PROJECT.md`), then per work item `/fl
 building on it, and `/flow-upgrade <template clone>` to bring template changes into an existing project. In Codex, project-defined slash commands are not supported: use the generated skills
 `$flow-start`, `$flow-spec`, `$flow-plan`, `$flow-run`, `$flow-review`, `$flow-close`, `$flow-retro` and `$flow-upgrade`.
 Measures: `python3 tools/metrics.py` (`docs/METRICS.md`).
+Disk: `python3 tools/clean.py [--docker]` shows the finished worktrees and Docker leftovers; `--apply` removes them.
 Project commands (build, test, lint, run) are in `.ai/project.md`.
 
 ## Tools (MCP, declared in `.ai/mcp.yaml`)
